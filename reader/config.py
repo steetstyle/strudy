@@ -52,6 +52,7 @@ class Settings:
     host: str = '127.0.0.1'
     port: int = 8765
     output: Path = PROJECT / 'output'
+    sources: Path = PROJECT / 'sources'
     app_dir: Path | None = None
     access_token: str = ''
     allowed_origins: tuple[str, ...] = ()
@@ -72,6 +73,11 @@ class Settings:
     def session_value(self) -> str:
         """Çerezde belirtecin kendisi değil, ondan türetilen bir değer saklanır."""
         return hmac.new(self.access_token.encode(), b'strudy-session-v1', hashlib.sha256).hexdigest()
+
+    def media_key(self) -> str:
+        """Yalnızca /output/ dosyalarını okumaya yeten ayrı anahtar. Başka bir adresten açılan web uygulaması
+        <audio>, <video> ve <img> isteklerine başlık ekleyemediği için adrese ?k= olarak eklenir."""
+        return hmac.new(self.access_token.encode(), b'strudy-media-v1', hashlib.sha256).hexdigest()[:40]
 
     def origin_allowed(self, origin: str | None) -> bool:
         return bool(origin) and ('*' in self.allowed_origins or origin in self.allowed_origins)
@@ -101,6 +107,7 @@ def load(environ: dict[str, str] | None = None, env_file: Path | None = None) ->
         host=get('STRUDY_HOST') or ('0.0.0.0' if published else '127.0.0.1'),
         port=port,
         output=output,
+        sources=Path(get('STRUDY_SOURCES') or PROJECT / 'sources').expanduser().resolve(),
         app_dir=Path(app).expanduser().resolve() if app else (DEFAULT_APP if (DEFAULT_APP / 'index.html').is_file() else None),
         access_token=token,
         allowed_origins=origins,

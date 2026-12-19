@@ -7,6 +7,16 @@ import os
 import shutil
 from pathlib import Path
 
+
+def _load_env(path: Path) -> None:
+    """Proje kökündeki .env değerlerini (ör. model seçimi) boru hattına aktarır. Ortam değişkeni önce gelir."""
+    from config import read_env_file
+    for key, value in read_env_file(path).items():
+        if value and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_env(Path(__file__).resolve().parent.parent / ".env")
 PROJECT = Path(os.environ.get("STRUDY_PROJECT",Path(__file__).resolve().parent.parent)).resolve()
 OUTPUT = Path(os.environ.get("STRUDY_OUTPUT", PROJECT / "output")).resolve()
 EXTRACTION_VERSION = 2

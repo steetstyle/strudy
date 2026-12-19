@@ -6,20 +6,21 @@ import {
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
-  ArrowDownToLine, AudioLines, Bookmark, BookOpen, ChevronRight, Clapperboard, Ellipsis, Headphones, History, LibraryBig, Pause, Play, Search, Server, X,
+  ArrowDownToLine, AudioLines, Bookmark, BookOpen, ChevronRight, Clapperboard, Ellipsis, Headphones, Pause, Play, Search, Server, X,
 } from "lucide-react-native";
 import * as React from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { entry, menu, type Choice, type Entry, type Library, type Media } from "../src/actions";
-import { Connect } from "../src/connect";
+import { ServerPicker } from "../src/connect";
+import { PageTabs } from "../src/tabs";
 import { duration, fold, parts } from "../src/format";
 import { media, useJson, useServer } from "../src/server";
 import * as store from "../src/store";
 import { AppBar, Cover, Notice, openExternal, Picker, Segments, Sheet, ThemeToggle, useSurface, Wrap } from "../src/ui";
 
-const PAGES = [["all", "Kütüphane", LibraryBig], ["recent", "Geçmiş", History], ["saved", "Kaydedilenler", Bookmark]] as const;
-type Page = (typeof PAGES)[number][0];
+type Page = "all" | "recent" | "saved";
+const PAGES: Page[] = ["all", "recent", "saved"];
 const KINDS = [["all", "Tümü"], ["paper", "Makaleler"], ["book", "Kitap bölümleri"]] as const;
 const SORTS = [{ value: "default", label: "Varsayılan sıra" }, { value: "short", label: "En kısa süre" }, { value: "title", label: "Başlık A–Z" }];
 
@@ -85,9 +86,9 @@ function MiniPlayer({ clip, close }: { clip: { name: string; src: string }; clos
 
 export default function LibraryScreen() {
   const params = useLocalSearchParams<{ tab?: string; decisions?: string }>();
-  const tab: Page = PAGES.some((p) => p[0] === params.tab) ? (params.tab as Page) : "all";
+  const tab: Page = PAGES.includes(params.tab as Page) ? (params.tab as Page) : "all";
   const { data, error, reload } = useJson<Library>("/api/v1/library", 15000);
-  const { health } = useServer();
+  const { health, url } = useServer();
   const [kind, filter] = React.useState("all");
   const [query, search] = React.useState("");
   const [sort, order] = React.useState("default");
@@ -143,14 +144,7 @@ export default function LibraryScreen() {
 
   const header = (
     <Wrap className="gap-4 pb-2 pt-4">
-      <View role="navigation" aria-label="Kütüphane menüsü" className="flex-row flex-wrap gap-1">
-        {PAGES.map(([key, label, IconType]) => (
-          <Button key={key} variant={tab === key ? "secondary" : "ghost"} size="sm" aria-current={tab === key ? "page" : undefined} onPress={() => router.setParams({ tab: key })}>
-            <Icon as={IconType} />
-            <Text>{label}</Text>
-          </Button>
-        ))}
-      </View>
+      <PageTabs current={tab} />
       <Text role="heading" aria-level={1} variant="h1">{heading}</Text>
       <View className="flex-row items-center gap-2 rounded-md border border-line-input bg-surface-1 px-3">
         <Icon as={Search} className="text-on-surface-subtle" />
@@ -225,9 +219,7 @@ export default function LibraryScreen() {
           <Icon as={AudioLines} />
           <Text className="hidden sm:flex">{status}</Text>
         </Button>
-        {Platform.OS !== "web" || health?.auth ? (
-          <Button variant="ghost" size="icon" aria-label="Sunucu" onPress={() => showServer(true)}><Icon as={Server} /></Button>
-        ) : null}
+        <Button variant="ghost" size="icon" aria-label="Sunucu seç" onPress={() => showServer(true)}><Icon as={Server} /></Button>
         <ThemeToggle />
       </AppBar>
       <FlatList
@@ -274,8 +266,8 @@ export default function LibraryScreen() {
       >
         {selected && <Editions item={selected} open={open} explain={explain} />}
       </Sheet>
-      <Sheet open={server} onClose={() => showServer(false)} title="Sunucu bağlantısı">
-        <Connect />
+      <Sheet open={server} onClose={() => showServer(false)} title="Sunucu" description={"Bağlı: " + url.replace(/^https?:\/\//, "")}>
+        <ServerPicker onDone={() => showServer(false)} />
       </Sheet>
       {clip && <MiniPlayer key={clip.src} clip={clip} close={() => play(undefined)} />}
     </View>

@@ -4,8 +4,10 @@ iOS, Android ve web için tek kod tabanı. Expo SDK 58, expo-router ve [Kit UI](
 (`@kit/ui-native`, `@kit/a2ui`, `@kit/decisions`, `@kit/tokens`) kullanır. Kit sürümü `main` dalındaki
 sabit bir committir (bkz. `sync-kit.mjs` ve `kit-license.txt`, MIT).
 
-Ekranlar: kütüphane (`/`), dinleme (`/listen`), okuma ve çalışma (`/read`), görsel stüdyo (`/studio`),
-video ders (`/lesson`) ve sahne denetimi (`/review`). Eski HTML oynatıcıdaki adres parametreleri
+Ekranlar: kütüphane (`/`, sekmeler: Kütüphane, Geçmiş, Kaydedilenler), Kaynaklarım (`/sources`: PDF ve
+arXiv ekleme, adım çizelgesi; yalnızca yerel modda), dinleme (`/listen`), okuma ve çalışma (`/read`), görsel
+stüdyo (`/studio`), video ders (`/lesson`) ve sahne denetimi (`/review`). **Sunucu seç** düğmesi her
+platformda kayıtlı sunucular arasında geçiş yapar (bkz. [DEPLOY.md](../DEPLOY.md)). Eski HTML oynatıcıdaki adres parametreleri
 (`id`, `edition`, `t`, `decisions=1`) aynı anlamda çalışır.
 
 ## Kurulum

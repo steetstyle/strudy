@@ -13,7 +13,7 @@ from PIL import Image,ImageDraw
 from common import PROJECT,read_json,write_json
 from lesson import ROOT,local_post,writer_identity
 
-JUDGE=os.getenv('STRUDY_VIDEO_JUDGE','qwen3-vl:2b-instruct')
+JUDGE=os.getenv('STRUDY_VIDEO_JUDGE') or os.getenv('STRUDY_VISION_MODEL') or 'qwen3-vl:2b-instruct'
 VERSION=2
 VERDICTS=['explains','fragment','missing_relation','off_topic','unreadable']
 STYLES=['compare','steps','measure','concept','cause','condition']

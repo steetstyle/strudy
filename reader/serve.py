@@ -14,13 +14,14 @@ import json
 import mimetypes
 import os
 import re
+import socket
 import sys
 import webbrowser
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import api
@@ -79,10 +80,14 @@ class Handler(BaseHTTPRequestHandler):
     def _error(self, status: int, message: str):
         self._json(status, {'error': message})
 
-    def _authorized(self) -> bool:
+    def _authorized(self, media: bool = False) -> bool:
         token = self.s.access_token
         if not token:
             return True
+        if media:
+            key = parse_qs(urlsplit(self.path).query).get('k', [''])[0]
+            if key and hmac.compare_digest(key.encode(), self.s.media_key().encode()):
+                return True
         header = self.headers.get('Authorization', '')
         if header.startswith('Bearer ') and hmac.compare_digest(header[7:].strip().encode(), token.encode()):
             return True
@@ -188,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(HTTPStatus.NO_CONTENT)
         self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Strudy, Range')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Strudy, X-Filename, Range')
         self.send_header('Access-Control-Max-Age', '600')
         self.send_header('Content-Length', '0')
         self._common()
@@ -203,15 +208,20 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/v1/health':
                 return self._json(200, {'ok': True, 'version': api.API_VERSION, 'mode': self.s.mode,
                                         'generation': self.s.generation, 'auth': bool(self.s.access_token),
-                                        'authorized': self._authorized()})
+                                        'authorized': self._authorized(),
+                                        'upload': self.s.generation and self.client_address[0] in LOOPBACK})
             if path.startswith('/api/') or path.startswith('/output/'):
-                if not self._authorized():
+                if not self._authorized(media=path.startswith('/output/')):
                     return self._error(401, 'Erişim belirteci gerekli.')
                 if path.startswith('/output/'):
                     file = api.media_path(self.s, path[len('/output/'):])
                     if not file:
                         return self._error(404, 'Dosya bulunamadı.')
                     return self._send_file(file, api.MEDIA_TYPES[file.suffix.lower()])
+                if path == '/api/v1/sources':
+                    if denied := self._local_denial(write=False):
+                        return self._error(*denied)
+                    return self._json(200, api.sources(self.s))
                 return self._get_api(path)
             if path.startswith('/reader/player/') and self.s.legacy_player:
                 if self._static(LEGACY, path[len('/reader/player/'):]):
@@ -250,6 +260,12 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == '/api/v1/session':
             return self._session()
+        if path == '/api/v1/sources':
+            return self._upload()
+        if path == '/api/v1/sources/retry':
+            return self._retry()
+        if path == '/api/v1/sources/arxiv':
+            return self._arxiv()
         m = re.fullmatch(r'/api(?:/v1)?/studio/(\w+)', path)
         if not m:
             return self._error(404, 'Uç nokta bulunamadı.')
@@ -277,6 +293,77 @@ class Handler(BaseHTTPRequestHandler):
             print('Studio:', type(exc).__name__, file=sys.stderr, flush=True)
             return self._error(503, 'Üretim başarısız. Ollama, yerel modeller ve FFmpeg kurulumunu kontrol et.')
 
+    def _upload(self):
+        """PDF yükleme: yalnızca yerel modda ve bu bilgisayardan. Dosya sources/ klasörüne yazılır, izleyici işler."""
+        if denied := self._local_denial():
+            return self._error(*denied)
+        if self.headers.get_content_type() != 'application/pdf':
+            return self._error(415, 'Yalnızca PDF dosyası yüklenebilir.')
+        try:
+            size = int(self.headers.get('Content-Length') or 0)
+            name = unquote(self.headers.get('X-Filename') or '')
+            replace = 'replace=1' in (urlsplit(self.path).query or '')
+            result = api.store_upload(self.s, name, self.rfile, size, replace)
+        except OverflowError:
+            self.close_connection = True
+            return self._error(413, f'Dosya en fazla {api.MAX_UPLOAD // 2**20} MB olabilir.')
+        except api.Conflict:
+            return self._error(409, 'Aynı adla farklı bir PDF var. Değiştirmek için onayla.')
+        except ValueError as exc:
+            self.close_connection = True
+            message = {'not-pdf': 'Dosya bir PDF değil.', 'name': 'Dosya adı geçersiz.'}.get(str(exc), 'Dosya eksik geldi. Tekrar dene.')
+            return self._error(422, message)
+        except OSError:
+            return self._error(507, 'PDF kaydedilemedi. Diskteki boş yeri kontrol et.')
+        return self._json(200, {**result, 'watching': api.watching(self.s)})
+
+    def _local_denial(self, write: bool = True) -> tuple[int, str] | None:
+        """Yerel moda ve bu bilgisayara özel uçlar (PDF ekleme ve durumu) için ortak denetim."""
+        # Yazan istekler özel başlık ister (CSRF). Okuma isteğinin yanıtını başka bir site zaten okuyamaz (CORS).
+        if (write and self.headers.get('X-Strudy') != 'upload') or not self._same_origin_or_allowed():
+            return 403, 'İstek reddedildi.'
+        if not self._authorized():
+            return 401, 'Erişim belirteci gerekli.'
+        if not self.s.generation:
+            return 403, 'Bu sunucu yayın modunda. PDF yerel bilgisayardaki Strudy\'ye eklenir.'
+        if self.client_address[0] not in LOOPBACK:
+            return 403, 'PDF yalnızca bu bilgisayardan eklenebilir.'
+        return None
+
+    def _arxiv(self):
+        if denied := self._local_denial():
+            return self._error(*denied)
+        try:
+            body = self._read_body()
+        except (OverflowError, TypeError, ValueError):
+            return self._error(422, 'İstek okunamadı.')
+        try:
+            result = api.fetch_arxiv(self.s, str(body.get('id', '')), bool(body.get('replace')))
+        except api.NotFound:
+            return self._error(404, 'arXiv\'te bu numarayla bir makale bulunamadı.')
+        except api.Conflict:
+            return self._error(409, 'Aynı adla farklı bir PDF var. Değiştirmek için onayla.')
+        except api.Upstream:
+            return self._error(502, 'arXiv\'e ulaşılamadı. İnternet bağlantısını kontrol edip tekrar dene.')
+        except ValueError as exc:
+            return self._error(422, {'arxiv-id': 'Geçerli bir arXiv numarası gir (ör. 1706.03762).',
+                                     'not-pdf': 'arXiv PDF yerine başka bir yanıt verdi.'}.get(str(exc), 'PDF eksik indi. Tekrar dene.'))
+        except OverflowError:
+            return self._error(413, f'Dosya en fazla {api.MAX_UPLOAD // 2**20} MB olabilir.')
+        except OSError:
+            return self._error(507, 'PDF kaydedilemedi. Diskteki boş yeri kontrol et.')
+        return self._json(200, {**result, 'watching': api.watching(self.s)})
+
+    def _retry(self):
+        if denied := self._local_denial():
+            return self._error(*denied)
+        try:
+            return self._json(200, api.retry_source(self.s, str(self._read_body().get('name', ''))))
+        except api.NotFound:
+            return self._error(404, 'PDF bulunamadı.')
+        except (OverflowError, TypeError, ValueError):
+            return self._error(422, 'İstek okunamadı.')
+
     def _session(self):
         if not self._same_origin_or_allowed():
             return self._error(403, 'İstek reddedildi.')
@@ -290,7 +377,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(401, 'Belirteç geçersiz.')
         flags = '; Secure' if self.s.cookie_secure else ''
         cookie = f'{COOKIE}={self.s.session_value()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000{flags}'
-        return self._json(200, {'ok': True}, {'Set-Cookie': cookie})
+        # Medya anahtarı: uygulama başka bir adresten açıldıysa ses, video ve görüntü adreslerine eklenir.
+        return self._json(200, {'ok': True, 'media': self.s.media_key()}, {'Set-Cookie': cookie})
 
     def address_string(self):
         if self.s.trust_proxy and self.headers.get('X-Forwarded-For'):
@@ -302,9 +390,23 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write('%s - %s\n' % (self.address_string(), fmt % args))
 
 
+class Server(ThreadingHTTPServer):
+    # Windows'ta SO_REUSEADDR ikinci bir sunucunun aynı portu sessizce açmasına izin verir.
+    # Orada port özel kullanılır: port doluysa açık bir hata verilir.
+    allow_reuse_address = os.name != 'nt'
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(settings: config.Settings) -> ThreadingHTTPServer:
     handler = type('StrudyHandler', (Handler,), {'settings': settings})
-    srv = ThreadingHTTPServer((settings.host, settings.port), handler)
+    try:
+        srv = Server((settings.host, settings.port), handler)
+    except OSError as exc:
+        raise SystemExit(f'Port {settings.port} kullanımda ({exc.strerror}). Açık sunucuyu kapat veya --port ile başka bir port seç.')
     srv.daemon_threads = True
     return srv
 

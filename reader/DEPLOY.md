@@ -13,6 +13,7 @@ publish.py     → anlık görüntü + paket  ──yükle──►  serve.py �
 > **İçerik hakları.** Araçların lisansı, okunan kitabın veya makalenin telif hakkını kapsamaz. Telifli bir
 > kitabın sesli, yazılı ya da video özetini başkalarına açmak için hak sahibinden izin gerekir. Sunucuyu
 > başkalarına açacaksan `STRUDY_ACCESS_TOKEN` tanımla ve yalnızca yayın hakkın olan kayıtları pakete koy.
+> arXiv makalelerinde lisans makaleye göre değişir; yalnızca yeniden dağıtıma izin verenleri (ör. CC BY) yayınla.
 
 ## 1. Çıktıları yerelde hazırla
 
@@ -91,11 +92,33 @@ ile giriş yapıp HttpOnly çerezle gönderir. Çerezde belirtecin kendisi deği
 | `GET /api/v1/records/<id>?edition=listen\|topics\|deep` | Tek kayıt ve medya kök yolu (`base`). |
 | `GET /api/v1/reading/<id>` | Tam metin, sayfa konumları, özetler, konu metni. |
 | `GET /api/v1/review` | Video ders sahne denetimi özeti. |
+| `GET /api/v1/sources` | Yerel mod, bu bilgisayar: `sources/` içindeki PDF'lerin üretim durumu. |
+| `POST /api/v1/sources` | Yerel mod, bu bilgisayar: PDF yükler (gövde PDF, `X-Filename`, `X-Strudy: upload`, `?replace=1`). |
+| `POST /api/v1/sources/arxiv` | Yerel mod, bu bilgisayar: `{"id": "1706.03762"}` makaleyi arXiv'den indirir. |
+| `POST /api/v1/sources/retry` | Yerel mod, bu bilgisayar: başarısız PDF'i yeniden sıraya alır. |
 | `POST /api/v1/studio/<action>` | `catalog`, `inspect`, `lesson`. Yerel modda ayrıca `draw`, `video`, `produce`. `X-Strudy: studio` başlığı gerekir. |
 | `GET /output/<yol>` | Medya. Range destekler. Yalnızca izinli dosya türleri, gizli klasörler ve `..` reddedilir. |
 
 Yayın modunda üretim istekleri 403 döner. Başka bir kaynaktan gelen tarayıcı isteği yalnızca
 `STRUDY_ALLOWED_ORIGINS` listesindeyse kabul edilir. Yerel modda üretim yalnızca bu bilgisayardan
 (loopback) gelen isteklerle başlar.
+
+### Uygulamadan başka bir sunucuya bağlanmak
+
+Uygulamadaki **Sunucu seç** düğmesi (kütüphanenin sağ üstü) kayıtlı sunucular arasında geçiş yapar ve yeni
+sunucu ekler (adres ve gerekiyorsa erişim belirteci). Mobilde belirteç cihazın güvenli deposunda, sunucu
+başına ayrı saklanır.
+
+Web uygulaması açıldığı sunucudan başka bir sunucuya bağlanacaksa, **bağlanılan** sunucunun `.env`
+dosyasında uygulamanın açıldığı adres izinli olmalıdır:
+
+```ini
+STRUDY_ALLOWED_ORIGINS=https://strudy.example.com,http://localhost:8766
+```
+
+Bu durumda uygulama belirteci `Authorization` başlığıyla gönderir. Ses, video ve görüntü istekleri başlık
+taşıyamadığı için `POST /api/v1/session` yanıtındaki medya anahtarı adrese `?k=` olarak eklenir. Bu anahtar
+belirteçten türetilir, yalnızca `/output/` dosyalarını açar ve API'ye erişim vermez. Belirteç değişince
+anahtar da geçersiz olur.
 
 Tüm ayarlar ve varsayılanları: [.env.example](../.env.example).

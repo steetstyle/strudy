@@ -3,10 +3,45 @@
 PDF'i yerelde seslendirir. O an okunan kelimeyi PDF sayfasının üstünde vurgular; tarayıcıda
 hızı ayarlanabilir oynatıcı ve bölüm başına 1080p MP4 üretir.
 
+## Tek adımda başlat
+
+Proje kökündeki **Strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi kurar, hazır olanı atlar:
+
+1. Araçlar: uv, git, ffmpeg ve Ollama (winget ile; kurulum onayını winget sorar).
+2. Python ortamları: ana boru hattı ve seçili ses motoru (`%USERPROFILE%\.strudy`).
+3. Modeller: Hugging Face modelleri, CLIP ve Ollama modelleri.
+4. Web uygulaması (`reader/app/dist` yoksa derlenir).
+5. Sunucuyu açar (http://127.0.0.1:8766/), tarayıcıyı açar ve yeni PDF izleyicisini başlatır.
+
+İndirmeden önce diskte yer olup olmadığını denetler. İlk çalıştırma uzun sürer, sonrakiler doğrudan açılır.
+`Strudy.cmd -Denetle` hiçbir şey kurmadan neyin eksik olduğunu gösterir, `Strudy.cmd -Kur` yalnızca kurar.
+Kapatmak için pencerede Ctrl+C. Port 8766'da eski bir Strudy sunucusu açıksa kapatılmak için onay ister.
+
+**Modeli değiştirmek:** proje kökünde `.env` dosyası oluştur (`.env.example` örnektir) ve ör.
+`STRUDY_TEXT_MODEL=qwen3:4b` veya `STRUDY_VOICE_ENGINE=kokoro` yaz. Strudy.cmd seçilen model eksikse indirir.
+Varsayılanlar: metin `qwen3:1.7b`, görsel denetim `qwen3-vl:2b-instruct`, ses VoxCPM2 (`mix01_desc`).
+
+## PDF ekleme ve işlem durumu
+
+Üst menüdeki **Kaynaklarım** sekmesinde **PDF ekle** bilgisayardan bir veya birden çok PDF seçer. Yanındaki alana arXiv numarası
+(`1706.03762`) veya bağlantısı (`https://arxiv.org/abs/1706.03762`) yazıp **arXiv'den indir**e basınca makale
+indirilir ve `Başlık (Yazar et al., Yıl).pdf` adıyla eklenir. Dosyalar `sources/` klasörüne yazılır, izleyici sırayla işler.
+
+Aynı sayfa her PDF'in durumunu gösterir: sırada, işleniyor, tekrar denenecek, başarısız (hata nedeni ve
+**Tekrar dene**) veya hazır (**Dinle**). Her dosyanın **Adımlar** çizelgesi 11 adımlık hattı gösterir: biten
+adımlar süresiyle, süren adım kullandığı modelle (ör. Yerel özet `qwen3:1.7b`, Seslendirme `Kokoro-82M`,
+Kelime hizalama `wav2vec2`) ve GPU/CPU bilgisiyle, durduğu adım kırmızı. Sayfa kendiliğinden yenilenir.
+Kaynaklarım sekmesi yalnızca yerel modda ve Strudy'nin çalıştığı bilgisayardan görünür.
+
+arXiv'deki her makalenin kendi lisansı vardır; sonuç mesajındaki bağlantı makalenin arXiv sayfasını açar.
+Yerelde okumak ve dinlemek için indirmek serbesttir. Üretilen özet, ses veya videoyu başkalarıyla
+paylaşacaksan makalenin lisansının buna izin verdiğini kontrol et (ör. CC BY izin verir, arXiv'in varsayılan
+lisansı yeniden dağıtıma izin vermez).
+
 ## Uygulama ve yayın
 
-Yeni arayüz `reader/app` altındaki React Native uygulamasıdır (iOS, Android, web). Web derlemesi varsa
-`reader\serve.py` onu http://localhost:8765/ adresinde açar, eski oynatıcı `/reader/player/` altında kalır.
+Arayüz `reader/app` altındaki React Native uygulamasıdır (iOS, Android, web). Web derlemesi varsa
+`reader\serve.py` onu açar, eski oynatıcı `/reader/player/` altında kalır.
 Kurulum: [app/README.md](app/README.md). Hazır çıktıları Docker ile bir sunucuda yayınlamak için: [DEPLOY.md](DEPLOY.md).
 
 ## Yerel otomatik üretim

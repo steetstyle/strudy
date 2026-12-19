@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 from copy import deepcopy
 import json
+import os
 import math
 import re
 from collections import Counter
@@ -362,7 +363,8 @@ def select_points(data,items,paras,model):
     return blocks,excluded
 
 
-WRITER = "qwen3:1.7b"
+# Metin modeli (Ollama). .env: STRUDY_TEXT_MODEL
+WRITER = os.environ.get("STRUDY_TEXT_MODEL") or "qwen3:1.7b"
 
 
 def local_post(endpoint, body, timeout=180):

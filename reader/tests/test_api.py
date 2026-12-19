@@ -1,10 +1,14 @@
 """API v1 ve yayın yapılandırması. Geçici bir output/ klasörüyle gerçek HTTP sunucusu üzerinden sınanır."""
+import hashlib
 import json
+import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -209,6 +213,140 @@ class ApiTests(unittest.TestCase):
         try:
             self.assertEqual(srv.call('/reader/player/library.html')[0], 200)
             self.assertTrue(json.loads(srv.call('/api/v1/health')[2])['generation'])
+        finally:
+            srv.close()
+
+    def upload(self, srv, body, name, query='', **headers):
+        req = urllib.request.Request(srv.base + '/api/v1/sources' + query, data=body, method='POST', headers={
+            'Content-Type': 'application/pdf', 'X-Strudy': 'upload', 'X-Filename': urllib.parse.quote(name), **headers})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_pdf_upload_writes_into_sources_only_in_local_mode(self):
+        sources = self.root / 'src'
+        pdf = b'%PDF-1.7\n' + b'x' * 3000
+        srv = Server(self.settings(mode='local', sources=sources))
+        try:
+            self.assertTrue(json.loads(srv.call('/api/v1/health')[2])['upload'])
+            status, data = self.upload(srv, pdf, 'C:\\Belgeler\\Yeni: Makale?.pdf')
+            self.assertEqual((status, data['name'], data['replaced']), (200, 'Yeni Makale.pdf', False))
+            self.assertEqual((sources / data['name']).read_bytes(), pdf)
+            self.assertTrue(self.upload(srv, pdf, 'Yeni Makale.pdf')[1]['unchanged'])
+            self.assertEqual(self.upload(srv, pdf + b'2', 'Yeni Makale.pdf')[0], 409)
+            self.assertTrue(self.upload(srv, pdf + b'2', 'Yeni Makale.pdf', '?replace=1')[1]['replaced'])
+            self.assertEqual(self.upload(srv, b'<html>', 'evil.pdf')[0], 422)
+            self.assertEqual(self.upload(srv, pdf, '../../x.pdf')[1]['name'], 'x.pdf')
+            self.assertEqual(self.upload(srv, pdf, 'a.pdf', **{'X-Strudy': 'studio'})[0], 403)
+            self.assertEqual(self.upload(srv, pdf, 'a.pdf', Origin='http://evil.test')[0], 403)
+            self.assertEqual(sorted(p.name for p in sources.iterdir()), ['Yeni Makale.pdf', 'x.pdf'])
+            # Durum: biri işleniyor, biri üç denemede başarısız; yeniden deneme tarihini yeniler.
+            write(self.root / 'updated' / 'local_status.json', {'phase': 'Üretiliyor', 'current': 'x.pdf', 'updated': int(time.time()),
+                  'files': {}, 'errors': {'k1': {'name': 'Yeni Makale.pdf', 'attempts': 3, 'detail': 'Ollama kapalı'}}})
+            write(self.root / 'updated' / '.queue-progress.json', {'step': 'Seslendirme', 'index': 2, 'total': 11, 'at': 1,
+                  'model': 'Kokoro-82M (af_heart)', 'device': 'GPU', 'plan': ['Yerel özet', 'Seslendirme'],
+                  'history': [{'step': 'Yerel özet', 'model': 'qwen3:1.7b', 'start': 0, 'end': 1},
+                              {'step': 'Seslendirme', 'model': 'Kokoro-82M (af_heart)', 'start': 1, 'end': None}]})
+            h = {'X-Strudy': 'upload'}
+            listing = json.loads(srv.call('/api/v1/sources', headers=h)[2])
+            states = {f['name']: f for f in listing['files']}
+            self.assertTrue(listing['watching'])
+            self.assertEqual((states['x.pdf']['state'], states['x.pdf']['step'], states['x.pdf']['index']), ('processing', 'Seslendirme', 2))
+            self.assertEqual((states['x.pdf']['model'], len(states['x.pdf']['history'])), ('Kokoro-82M (af_heart)', 2))
+            self.assertEqual((states['Yeni Makale.pdf']['state'], states['Yeni Makale.pdf']['detail']), ('failed', 'Ollama kapalı'))
+            self.assertEqual(srv.call('/api/v1/sources', headers={'Origin': 'http://evil.test'})[0], 403)
+            before = (sources / 'Yeni Makale.pdf').stat().st_mtime_ns
+            os.utime(sources / 'Yeni Makale.pdf', ns=(before - 10**9, before - 10**9))
+            self.assertEqual(srv.call('/api/v1/sources/retry', {'name': 'Yeni Makale.pdf'}, h)[0], 200)
+            self.assertGreater((sources / 'Yeni Makale.pdf').stat().st_mtime_ns, before - 10**9)
+            self.assertEqual(srv.call('/api/v1/sources/retry', {'name': '../config.py'}, h)[0], 404)
+            write(self.root / 'updated' / 'local_status.json', {'phase': 'İzleniyor', 'updated': int(time.time()),
+                  'files': {'k2': {'name': 'x.pdf', 'sha256': hashlib.sha256((sources / 'x.pdf').read_bytes()).hexdigest()}}})
+            states = {f['name']: f['state'] for f in json.loads(srv.call('/api/v1/sources', headers=h)[2])['files']}
+            self.assertEqual(states, {'x.pdf': 'ready', 'Yeni Makale.pdf': 'queued'})
+        finally:
+            srv.close()
+        srv = Server(self.settings(sources=sources))
+        try:
+            self.assertFalse(json.loads(srv.call('/api/v1/health')[2])['upload'])
+            self.assertEqual(self.upload(srv, pdf, 'b.pdf')[0], 403)
+        finally:
+            srv.close()
+
+    def test_arxiv_download_names_file_and_reports_errors(self):
+        import io
+        import urllib.error
+        atom = (b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/1706.03762v7</id>'
+                b'<title>Attention Is All\n  You Need</title><published>2017-06-12T17:57:34Z</published>'
+                b'<author><name>Ashish Vaswani</name></author><author><name>Noam Shazeer</name></author>'
+                b'<author><name>Niki Parmar</name></author></entry></feed>')
+        empty = b'<feed xmlns="http://www.w3.org/2005/Atom"></feed>'
+        pdf = b'%PDF-1.5\n' + b'p' * 5000
+        calls = []
+
+        class Response(io.BytesIO):
+            def __init__(self, body, length=True):
+                super().__init__(body)
+                self.headers = {'Content-Length': str(len(body))} if length else {}
+
+        def fake(url, timeout=60):
+            calls.append(url)
+            if 'export.arxiv.org' in url:
+                return Response(empty if '9999.99999' in url else atom)
+            if url.endswith('/pdf/2101.00001'):
+                raise urllib.error.URLError('offline')
+            return Response(pdf, length='nolength' not in url)
+
+        original = api._http
+        api._http = fake
+        sources = self.root / 'src'
+        srv = Server(self.settings(mode='local', sources=sources))
+        h = {'X-Strudy': 'upload'}
+        try:
+            status, _, body = srv.call('/api/v1/sources/arxiv', {'id': 'https://arxiv.org/abs/1706.03762v7'}, h)
+            data = json.loads(body)
+            self.assertEqual((status, data['name'], data['arxiv']), (200, 'Attention Is All You Need (Vaswani et al., 2017).pdf', '1706.03762v7'))
+            self.assertEqual((sources / data['name']).read_bytes(), pdf)
+            self.assertEqual(calls[-1], 'https://arxiv.org/pdf/1706.03762v7')
+            self.assertTrue(json.loads(srv.call('/api/v1/sources/arxiv', {'id': '1706.03762v7'}, h)[2])['unchanged'])
+            self.assertEqual(srv.call('/api/v1/sources/arxiv', {'id': '9999.99999'}, h)[0], 404)
+            self.assertEqual(srv.call('/api/v1/sources/arxiv', {'id': 'kitap.pdf'}, h)[0], 422)
+            self.assertEqual(srv.call('/api/v1/sources/arxiv', {'id': '1706.03762'}, {})[0], 403)
+            api._http = lambda url, timeout=60: (_ for _ in ()).throw(urllib.error.URLError('offline'))
+            self.assertEqual(srv.call('/api/v1/sources/arxiv', {'id': '2101.00001'}, h)[0], 502)
+        finally:
+            api._http = original
+            srv.close()
+        srv = Server(self.settings(sources=sources))
+        try:
+            self.assertEqual(srv.call('/api/v1/sources/arxiv', {'id': '1706.03762'}, h)[0], 403)
+        finally:
+            srv.close()
+
+    def test_watcher_liveness_uses_its_process(self):
+        s = self.settings(mode='local')
+        write(self.root / 'updated' / 'local_status.json', {'phase': 'Üretiliyor', 'updated': 1, 'pid': os.getpid()})
+        self.assertTrue(api.watching(s))
+        write(self.root / 'updated' / 'local_status.json', {'phase': 'Üretiliyor', 'updated': int(time.time()), 'pid': 2**31 - 2})
+        self.assertFalse(api.watching(s))
+        write(self.root / 'updated' / 'local_status.json', {'phase': 'Durduruldu', 'pid': os.getpid()})
+        self.assertFalse(api.watching(s))
+
+    def test_media_key_opens_only_media_for_another_origin(self):
+        token = 'k' * 30
+        srv = Server(self.settings(access_token=token))
+        try:
+            status, headers, body = srv.call('/api/v1/session', {'token': token}, {'Origin': 'http://app.test'})
+            key = json.loads(body)['media']
+            self.assertEqual(headers.get('Access-Control-Allow-Origin'), 'http://app.test')
+            self.assertNotIn(token, key)
+            self.assertEqual(srv.call('/output/updated/media.json')[0], 401)
+            self.assertEqual(srv.call('/output/updated/media.json?k=' + key)[0], 200)
+            self.assertEqual(srv.call('/output/updated/media.json?k=' + 'x' * 40)[0], 401)
+            self.assertEqual(srv.call('/api/v1/library?k=' + key)[0], 401)
+            self.assertEqual(srv.call('/api/v1/library', headers={'Authorization': 'Bearer ' + token, 'Origin': 'http://app.test'})[0], 200)
         finally:
             srv.close()
 

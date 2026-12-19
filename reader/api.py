@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from config import Settings
 
@@ -70,6 +70,236 @@ def media_path(s: Settings, relative: str) -> Path | None:
     if not path.is_relative_to(s.output) or path.suffix.lower() not in MEDIA_TYPES or not path.is_file():
         return None
     return path
+
+
+MAX_UPLOAD = 300 * 2**20
+_RESERVED = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+
+
+class Conflict(Exception):
+    """Aynı adlı farklı bir PDF var."""
+
+
+def upload_name(raw: str) -> str:
+    """Kullanıcının dosya adını sources/ içinde güvenli bir ada çevirir."""
+    name = _RESERVED.sub(' ', PurePosixPath(raw.replace('\\', '/')).name).strip(' .')
+    stem = re.sub(r'\s+', ' ', name[:-4] if name.lower().endswith('.pdf') else name).strip(' .')[:150]
+    if not stem or stem.upper().split('.')[0] in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(10)), *(f'LPT{i}' for i in range(10))}:
+        raise ValueError('name')
+    return stem + '.pdf'
+
+
+def store_upload(s: Settings, raw_name: str, stream, size: int, replace: bool = False) -> dict:
+    """PDF'i sources/ klasörüne yazar. İzleyici dosyayı bulup işler. Yarım dosya hiçbir zaman .pdf adını almaz."""
+    import hashlib
+    import os
+    import tempfile
+    if not 0 < size <= MAX_UPLOAD:
+        raise OverflowError()
+    name = upload_name(raw_name)
+    s.sources.mkdir(parents=True, exist_ok=True)
+    target = s.sources / name
+    digest = hashlib.sha256()
+    fd, tmp = tempfile.mkstemp(prefix='.upload-', suffix='.part', dir=s.sources)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            left, head = size, b''
+            while left:
+                chunk = stream.read(min(left, 1 << 20))
+                if not chunk:
+                    raise ValueError('incomplete')
+                if len(head) < 5:
+                    head += chunk[:5 - len(head)]
+                    if len(head) >= 5 and head != b'%PDF-':
+                        raise ValueError('not-pdf')
+                digest.update(chunk)
+                out.write(chunk)
+                left -= len(chunk)
+        if head != b'%PDF-':
+            raise ValueError('not-pdf')
+        existed = target.exists()
+        if existed:
+            same = hashlib.sha256(target.read_bytes()).hexdigest() == digest.hexdigest()
+            if same:
+                return {'name': name, 'size': size, 'unchanged': True, 'replaced': False}
+            if not replace:
+                raise Conflict(name)
+        os.replace(tmp, target)
+        tmp = None
+        return {'name': name, 'size': size, 'unchanged': False, 'replaced': existed}
+    finally:
+        if tmp:
+            Path(tmp).unlink(missing_ok=True)
+
+
+def _alive(pid) -> bool:
+    """Süreç çalışıyor mu. Windows'ta os.kill(pid, 0) süreci sonlandırır, bu yüzden kullanılmaz."""
+    import os
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if os.name == 'nt':
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        try:
+            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def watching(s: Settings) -> bool:
+    """Yeni PDF izleyicisi çalışıyor mu. Bir PDF işlenirken durum saatlerce yazılmayabilir, o yüzden süreç denetlenir."""
+    import time
+    q = _optional(s.updated / 'local_status.json', {}) or {}
+    if not q.get('phase') or q.get('phase') == 'Durduruldu':
+        return False
+    if 'pid' in q:
+        return _alive(q['pid'])
+    return time.time() - (q.get('updated') or 0) < 180
+
+
+_DIGESTS: dict[tuple[str, int, int], str] = {}
+
+
+def _digest(path: Path) -> str:
+    """local_queue.file_id ile aynı (sha256). Boyut ve tarih değişmedikçe yeniden okunmaz."""
+    import hashlib
+    st = path.stat()
+    key = (str(path), st.st_size, st.st_mtime_ns)
+    if key not in _DIGESTS:
+        with path.open('rb') as stream:
+            _DIGESTS[key] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    return _DIGESTS[key]
+
+
+def sources(s: Settings) -> dict:
+    """sources/ klasöründeki her PDF'in üretim durumu (queued, processing, retrying, failed, ready) ve adım geçmişi."""
+    import hashlib
+    q = _optional(s.updated / 'local_status.json', {}) or {}
+    step = _optional(s.updated / '.queue-progress.json', {}) or {}
+    rows = {r['id'] for r in (_optional(s.updated / 'media.json', []) or []) if isinstance(r, dict) and 'id' in r}
+    entries = lambda field: [(k, v) for k, v in (q.get(field) or {}).items() if isinstance(v, dict)]
+    done = {v.get('name'): (k, v.get('sha256')) for k, v in entries('files')}
+    failed = {v.get('name'): (k, v) for k, v in entries('errors')}
+    live = watching(s)
+    items = []
+    pdfs = [p for p in s.sources.glob('*.pdf') if p.is_file()] if s.sources.is_dir() else []
+    for pdf in sorted(pdfs, key=lambda p: p.stat().st_mtime, reverse=True):
+        st = pdf.stat()
+        key = (done.get(pdf.name) or failed.get(pdf.name) or (None,))[0] or (
+            pdf.stem if pdf.stem in rows else 'paper_' + hashlib.sha256(pdf.name.encode('utf-8')).hexdigest()[:16])
+        item = {'name': pdf.name, 'size': st.st_size, 'added': int(st.st_mtime), 'id': key,
+                'record': key in rows, 'state': 'queued'}
+        if q.get('phase') == 'Üretiliyor' and q.get('current') == pdf.name and live:
+            item.update(state='processing', since=q.get('updated'),
+                        **{k: step[k] for k in ('step', 'index', 'total', 'at', 'model', 'device', 'plan', 'history') if k in step})
+        elif pdf.name in failed:
+            error = failed[pdf.name][1]
+            attempts = int(error.get('attempts') or 0)
+            item.update(state='failed' if attempts >= 3 else 'retrying', attempts=attempts, detail=error.get('detail', ''),
+                        **{k: error[k] for k in ('plan', 'history', 'device') if k in error})
+        elif pdf.name in done and done[pdf.name][1] == _digest(pdf):
+            entry = (q.get('files') or {}).get(done[pdf.name][0]) or {}
+            item.update(state='ready', **{k: entry[k] for k in ('plan', 'history', 'device', 'finished') if k in entry})
+        items.append(item)
+    return {'watching': live, 'phase': q.get('phase'), 'detail': q.get('detail'), 'files': items}
+
+
+ARXIV_ID = re.compile(r'(\d{4}\.\d{4,5}|[a-z][a-z.-]*(?:\.[A-Z]{2})?/\d{7})(v\d+)?')
+ARXIV_AGENT = 'Strudy/2.0 (yerel makale okuyucu)'
+
+
+class Upstream(Exception):
+    """arXiv'e ulaşılamadı veya beklenmeyen yanıt verdi."""
+
+
+def arxiv_id(text: str) -> str:
+    """2401.01234, 2401.01234v2, hep-th/9901001 veya arxiv.org/abs|pdf/... bağlantısı."""
+    raw = (text or '').strip()
+    raw = re.sub(r'^(?:https?://)?(?:www\.|export\.)?arxiv\.org/(?:abs|pdf|html)/', '', raw, flags=re.I)
+    raw = re.sub(r'^arxiv:\s*', '', raw, flags=re.I).removesuffix('.pdf').strip('/ ')
+    m = ARXIV_ID.fullmatch(raw)
+    if not m:
+        raise ValueError('arxiv-id')
+    return m[0]
+
+
+def _http(url: str, timeout: int = 60):
+    """Ağ isteği tek yerden yapılır (testlerde değiştirilir). Kişisel bilgi gönderilmez."""
+    import urllib.request
+    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': ARXIV_AGENT}), timeout=timeout)
+
+
+def arxiv_meta(ident: str) -> dict:
+    import urllib.error
+    import xml.etree.ElementTree as ET
+    from urllib.parse import quote
+    ns = {'a': 'http://www.w3.org/2005/Atom'}
+    try:
+        with _http('https://export.arxiv.org/api/query?id_list=' + quote(ident), 30) as r:
+            root = ET.fromstring(r.read(2 * 2**20))
+    except (urllib.error.URLError, TimeoutError, ET.ParseError, OSError) as exc:
+        raise Upstream('meta') from exc
+    entry = root.find('a:entry', ns)
+    title = entry.findtext('a:title', '', ns) if entry is not None else ''
+    if entry is None or not title.strip() or entry.findtext('a:id', '', ns).endswith('/api/errors'):
+        raise NotFound(ident)
+    authors = [a.findtext('a:name', '', ns).strip() for a in entry.findall('a:author', ns)]
+    year = (entry.findtext('a:published', '', ns) or '')[:4]
+    return {'id': ident, 'title': ' '.join(title.split()), 'authors': [a for a in authors if a], 'year': year}
+
+
+def arxiv_name(meta: dict) -> str:
+    """Kütüphanenin başlık biçimi: "Başlık (Soyad et al., Yıl).pdf"."""
+    authors = meta['authors']
+    who = (authors[0].split()[-1] if authors else 'arXiv') + (' et al.' if len(authors) > 2 else
+                                                             f" and {authors[1].split()[-1]}" if len(authors) == 2 else '')
+    title = meta['title'][:110].rstrip(' .,:;')
+    return f"{title} ({who}, {meta['year'] or meta['id']}).pdf"
+
+
+def fetch_arxiv(s: Settings, text: str, replace: bool = False) -> dict:
+    """arXiv numarasından makaleyi indirip sources/ klasörüne koyar. Makalenin lisansı arXiv sayfasında (abs) yazar."""
+    import urllib.error
+    ident = arxiv_id(text)
+    meta = arxiv_meta(ident)
+    try:
+        with _http(f'https://arxiv.org/pdf/{ident}', 120) as r:
+            size = int(r.headers.get('Content-Length') or 0)
+            if size:
+                result = store_upload(s, arxiv_name(meta), r, size, replace)
+            else:
+                import io
+                body = r.read(MAX_UPLOAD + 1)
+                result = store_upload(s, arxiv_name(meta), io.BytesIO(body), len(body), replace)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise NotFound(ident) from exc
+        raise Upstream('pdf') from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise Upstream('pdf') from exc
+    return {**result, 'arxiv': ident, 'title': meta['title'], 'authors': meta['authors'][:5], 'year': meta['year'],
+            'abs': f'https://arxiv.org/abs/{ident}'}
+
+
+def retry_source(s: Settings, name: str) -> dict:
+    """Başarısız bir PDF'in tarihini yeniler. İzleyici dosyayı yeni bir sürüm sayıp üç denemeye yeniden başlar."""
+    import os
+    target = s.sources / upload_name(name)
+    if target.name != name or not target.is_file():
+        raise NotFound(name)
+    os.utime(target)
+    return {'name': name, 'watching': watching(s)}
 
 
 def status(s: Settings) -> dict:

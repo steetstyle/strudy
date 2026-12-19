@@ -18,6 +18,8 @@ import media
 ROOT=media.REVISED
 STATE=ROOT/"local_status.json"
 STOP=ROOT/".stop-queue"
+PROGRESS=ROOT/".queue-progress.json"
+LAST_STEPS={}
 HERE=Path(__file__).resolve().parent
 
 
@@ -158,7 +160,22 @@ def process(pdf,key,digest,cpu):
             except (OSError,ValueError,IndexError,subprocess.SubprocessError):
                 cpu=True
         script=[sys.executable,"-u",str(HERE/"produce.py"),"--gate"]
-        subprocess.run(script+(["--cpu"] if cpu else []),env=env,cwd=stage,check=True)
+        env["STRUDY_PROGRESS"]=str(PROGRESS)
+        PROGRESS.unlink(missing_ok=True)
+        global LAST_STEPS
+        LAST_STEPS={}
+        try:
+            subprocess.run(script+(["--cpu"] if cpu else []),env=env,cwd=stage,check=True)
+        finally:
+            # Adım geçmişi dosyanın durum kaydına geçer: uygulama biten veya başarısız işin adımlarını gösterir.
+            try:
+                step=read_json(PROGRESS) if PROGRESS.exists() else {}
+                LAST_STEPS={k:step[k] for k in ("plan","history","device") if k in step}
+                if LAST_STEPS.get("history") and LAST_STEPS["history"][-1].get("end") is None:
+                    LAST_STEPS["history"][-1]["end"]=int(time.time())
+            except (OSError,ValueError):
+                LAST_STEPS={}
+            PROGRESS.unlink(missing_ok=True)
         receipt=read_json(stage/"output"/"updated"/key/"checks.json")
         if not receipt["passed"] or file_id(pdf)!=digest:
             raise ValueError("Kontrol geçmedi veya PDF üretim sırasında değişti.")
@@ -215,13 +232,14 @@ def watch(cpu=False,once=False,interval=5):
                         update("Üretiliyor",pdf.name)
                         receipt=process(pdf,key,digest,cpu or attempts>0)
                         completed[key]=current
-                        status["files"][key]=dict(name=pdf.name,sha256=digest)
+                        status["files"][key]=dict(name=pdf.name,sha256=digest,finished=int(time.time()),**LAST_STEPS)
                         status.get("errors",{}).pop(key,None)
                         update("Hazır",pdf.name,f"{receipt['sentences']} cümle doğrulandı.")
                     except (Exception,SystemExit) as error:
                         failures[key,current]=(attempts+1,time.monotonic()+60*(attempts+1))
                         status.setdefault("errors",{})[key]=dict(name=pdf.name,attempts=attempts+1,
-                                                                  detail=str(error)[-360:])
+                                                                  detail=str(error)[-360:],**LAST_STEPS)
+                        LAST_STEPS.clear()
                         update("Bekliyor",pdf.name,f"Deneme {attempts+1}/3 · {str(error)[-280:]}")
                 stable=previous==seen
                 previous=seen

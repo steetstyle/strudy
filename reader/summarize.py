@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -436,7 +437,13 @@ def build_audio(doc_id: str, aligner, engine: str | None = None, voice: str | No
     if not bk.exists() and OUTPUT == PROJECT / "output" / "updated":
         bk = PROJECT / "output" / doc_id / "book.json"
     book = read_json(bk) if bk.exists() else {}
-    engine = engine or book.get("engine") or "voxcpm"
+    # Ses seçimi: komut satırı, sonra .env (STRUDY_VOICE_ENGINE, STRUDY_VOICE), sonra kitabın kaydı.
+    chosen = os.environ.get("STRUDY_VOICE_ENGINE")
+    engine = engine or chosen or book.get("engine") or "voxcpm"
+    if engine not in ("voxcpm", "ming", "kokoro"):
+        raise SystemExit(f"STRUDY_VOICE_ENGINE voxcpm, ming veya kokoro olmalı, {engine!r} verildi.")
+    if voice is None and os.environ.get("STRUDY_VOICE") and engine == (chosen or engine):
+        voice = os.environ["STRUDY_VOICE"]
     if voice is None and engine == book.get("engine"):
         voice = book.get("voice")
     voice = voice or {"voxcpm": "mix01_desc", "ming": "UK_George", "kokoro": "af_heart"}[engine]

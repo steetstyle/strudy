@@ -11,7 +11,7 @@ from common import PROJECT, read_json, write_json
 from local_summary import local_post, writer_identity
 
 BASE = PROJECT / 'output' / 'updated'
-MODEL = os.environ.get('STRUDY_STUDIO_MODEL', 'qwen3:1.7b')
+MODEL = os.environ.get('STRUDY_STUDIO_MODEL') or os.environ.get('STRUDY_TEXT_MODEL') or 'qwen3:1.7b'
 STYLES = ('orbit', 'sequence')
 MOTIFS = ('network', 'layers', 'focus', 'contrast', 'cycle', 'measure')
 BUSY = Lock()
