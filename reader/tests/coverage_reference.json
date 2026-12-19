@@ -1,0 +1,66 @@
+{
+  "p03_vaswani2017": [
+    [19,"divide each by √ dk","Dikkat puanları nasıl ölçekleniyor?","Each query–key dot product is divided by the square root of the key dimension before softmax.","square root|key dimension"],
+    [36,"In \"encoder-decoder attention\" layers","Çapraz dikkatte sorgu, anahtar ve değer nereden geliyor?","The decoder supplies the queries. The encoder output supplies the keys and values.","decoder|queries|encoder|keys|values"],
+    [39,"two linear transformations with a ReLU","Konum bazlı ağ hangi işlemleri yapıyor?","The same feed-forward network acts separately on each position, with a ReLU between two linear transformations.","relu|linear|position"],
+    [42,"share the same weight matrix","Hangi ağırlıklar ortak kullanılıyor?","The input and output embeddings share weights with the linear transformation before softmax.","share|embedding|softmax"],
+    [61,"4.5 million sentence pairs","İngilizce–Almanca eğitim verisi ne büyüklükte?","The WMT 2014 English–German training set contained about 4.5 million sentence pairs.","4.5|million|german"],
+    [62,"300,000 steps (3.5 days)","Büyük modelin eğitimi ne kadar sürdü?","The big models trained for 300,000 steps over 3.5 days.","300,000|3.5|days"],
+    [82,"28.4","İngilizce–Almanca çeviri puanı kaç?","The big Transformer achieved 28.4 BLEU for English-to-German translation.","28.4|bleu|german"],
+    [85,"a BLEU score of 41.0","İngilizce–Fransızca sonucu tutarlı mı?","The abstract and Table 2 report 41.8 BLEU. The results paragraph reports 41.0 for English-to-French.","41.8|41.0|french|table",[[1,"41.8"],[79,"28.4 41.8"]]],
+    [90,"0.9 BLEU worse","Daha çok dikkat başlığı her zaman daha iyi mi?","A single head scored 0.9 BLEU below the best configuration. Quality also fell with too many heads.","0.9|bleu|head"],
+    [91,"reducing the attention key size","Anahtar boyutu küçüldüğünde ne oldu?","Reducing the key dimension hurt model quality in these experiments.","key|reduc|quality"]
+  ],
+  "p04_bayram2025": [
+    [64,"kitaplarımızdan","Biçimbirim ayrımı nasıl görünüyor?","The example kitaplarımızdan is segmented into kitap, lar, ımız and dan.","kitaplarımızdan|ımız|dan"],
+    [55,"99.48%","Özgün sözcüğe geri dönüş ne kadar başarılı?","The decoder reconstructed 99.48% of the 66,547 words exactly.","99.48%|66,547"],
+    [234,"90.29%","İki dilsel ölçütteki sonuçlar neler?","On TR-MMLU, TurkishTokenizer reached 90.29% on TR and 85.80% on Pure.","90.29%|85.80%"],
+    [157,"comprehensive TR-MTEB suite","TR-MTEB karşılaştırması hangi koşulda yapıldı?","On TR-MTEB, the TurkishTokenizer model had the highest overall average among the randomly initialized baselines tested.","tr-mteb|random|average"]
+  ],
+  "p05_shi2022": [
+    [1,"manually translating 250","MGSM nasıl oluşturuldu?","The team manually translated 250 GSM8K problems into ten languages.","250|ten|translat"],
+    [1,"Bengali and Swahili","Az temsil edilen dillerde de sonuç alındı mı?","The authors report strong multilingual reasoning even in Bengali and Swahili.","bengali|swahili"]
+  ],
+  "p07_wei2022": [
+    [2,"eight chain-of-thought exemplars","GSM8K örneğinde kaç gösterim kullanıldı?","PaLM 540B received eight worked examples in the reported GSM8K experiment.","eight|gsm8k|palm"],
+    [36,"does not positively impact performance for small models","Küçük modeller de aynı faydayı görüyor mu?","The authors did not observe the same gains in small models.","small models|not"],
+    [126,"actually \"reasoning,\"","Deney, modelin gerçekten akıl yürüttüğünü ispatlıyor mu?","The authors explicitly leave open whether the network is actually reasoning.","reasoning|open question"]
+  ],
+  "p08_zhang2024": [
+    [92,"67.37%","Yanlış iddialar tek başına sorulduğunda ne oldu?","ChatGPT identified 67.37% of the incorrect claims in isolation and GPT-4 identified 87.03%.","67.37%|87.03%"],
+    [31,"95% of cases where","%95 hangi yanıtlar için geçerli?","Under step-by-step prompting, snowballing appeared in 95% of cases where the answer was still wrong.","95%|wrong|step"],
+    [124,"question answering in English","Deney özetleme görevini de içeriyor mu?","The study covers English question answering. It does not evaluate summarization or code generation.","english|summarization|code"]
+  ],
+  "p09_huang2024": [
+    [3,"without external feedback","Dış geri bildirim olmayınca ne oldu?","Reasoning performance sometimes deteriorated after self-correction without external feedback.","performance|worse"],
+    [101,"equivalent number of responses","Yanıt bütçesi eşitlendiğinde ne oldu?","At equal response counts, majority voting outperformed multi-agent debate.","majority|debate|equal"],
+    [23,"GPT-4-Turbo","İçsel düzeltme için hangi ek modeller incelendi?","The intrinsic self-correction tests also included GPT-4-Turbo and Llama-2.","gpt-4-turbo|llama-2"]
+  ],
+  "p10_pope2023": [
+    [1,"32× larger context lengths","Bağlam uzunluğu hangi koşulda arttı?","With suitable partitioning, multiquery attention enabled context lengths up to 32 times larger.","32|multiquery|partition"],
+    [97,"28.5ms/token","Aynı modelde sayı hassasiyeti gecikmeyi nasıl değiştirdi?","At batch size 64 on PaLM 540B, latency was 28.5ms/token with int8 weights and 36.9ms/token with bfloat16.","28.5|36.9|int8|bfloat16"]
+  ],
+  "p11_hendrycks2021": [
+    [1,"57 tasks","Test kaç görevi kapsıyor?","The test spans 57 tasks, including mathematics, history and computer science.","57|tasks"],
+    [54,"off by up to 24%","Güven düzeyi ile doğruluk ne kadar ayrışabiliyor?","Figure 8 reports that GPT-3 confidence can differ from accuracy by up to 24%.","24%|confidence|accuracy"]
+  ],
+  "p12_rein2024": [
+    [1,"65% accuracy","Uzmanlarda hangi düzeltme yapıldı?","Experts scored 65%, rising to 74% when clear mistakes they later identified were discounted. Non-expert validators scored 34%.","65%|74%|34%"],
+    [168,"GPQA is small at only 448","Örneklem büyüklüğü karşılaştırmaları nasıl sınırlıyor?","With only 448 examples, GPQA has limited statistical power to detect small accuracy differences.","448|power"]
+  ],
+  "p13_wang2024": [
+    [22,"college-level textbooks and course exams","Soruların kaynağı ne?","The dataset draws on college textbooks and course exams.","textbooks|exams"],
+    [80,"13.6% error rates","Hesaplama hataları nasıl değişti?","The reported calculation error rate was 13.6% with zero-shot chain-of-thought prompting versus 29.0% with the vanilla zero-shot baseline.","13.6%|29.0%|calculation"]
+  ],
+  "p14_lewis2020": [
+    [10,"same document to predict each target token","RAG-Sequence ile RAG-Token nasıl ayrılıyor?","RAG-Sequence uses the same document throughout a sequence. RAG-Token can use a different document for each token.","rag-sequence|rag-token|different"],
+    [102,"entirely factual and completely devoid of bias","Dış kaynak doğruluğu garanti ediyor mu?","A retrieved external source such as Wikipedia can itself contain errors and bias.","wikipedia|bias"]
+  ],
+  "ch01": [
+    [10,"automatically and quickly","Birinci sistem nasıl çalışıyor?","System 1 responds automatically with little effort.","system 1|automatic"],
+    [11,"effortful mental activities","İkinci sistem hangi görevlerde devreye giriyor?","System 2 directs attention to demanding activities, including complex calculations.","system 2|attention"],
+    [54,"routinely do when looking down","Yazılan sözcüğü okumak niçin işi zorlaştırıyor?","Naming a word's position or letter case requires overriding the habitual response of reading the word.","read|letter case"],
+    [59,"bottom line as longer","Ölçüm, görsel yanılsamayı bitiriyor mu?","After measuring the lines, you can believe they are equal yet still see the lower line as longer.","lines|equal|longer"],
+    [62,"Biases cannot always be avoided","Yavaş düşünmek bütün hataları önler mi?","Deliberate thought may fail to prevent an intuitive error if the second system misses the warning signs.","error|prevent"]
+  ]
+}

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene review · Strudy</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:1.2rem;max-width:52rem;background:#0c2029;color:#fff8ec;font:16px/1.5 system-ui,sans-serif}
+header,summary,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #35515b;padding-bottom:15px}
+header strong{font: bold 25px Georgia;color:#78edc2}h1{font: 38px/1.18 Georgia;margin:32px 0 12px}
+h2{font-size:1.15rem;margin-top:28px}a{color:#95e3ce;text-underline-offset:4px}a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid #ffbf7f}
+#numbers{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}article,details{border:1px solid #325159;border-radius:16px;background:#13313b;padding:16px}
+article strong{display:block;font-size:clamp(20px,4vw,27px);font-variant-numeric:tabular-nums}small,p{color:#bbd2d7}small{display:block}
+progress{width:100%;height:10px;accent-color:#78edc2}details{margin:12px 0}summary{cursor:pointer}summary:after{content:'+';font-size:23px;color:#78edc2}details[open] summary:after{content:'−'}
+.line{border-top:1px solid #35515b;min-height:54px;padding:12px 0;text-decoration:none}time{font-variant-numeric:tabular-nums;color:#ffbf7f}nav{margin:26px 0 8px}
+button{font:inherit;color:inherit;border:1px solid #4d6b72;border-radius:24px;background:transparent;padding:9px 15px;cursor:pointer}
+button[aria-pressed=true]{background:#78edc2;color:#082027}#explain{font-size:.92rem}
+@media(min-width:660px){#numbers{grid-template-columns:repeat(4,1fr)}}@media(max-width:394px){body{padding:14px}button{font-size:14px;padding:10px}article{padding:11px}}
+#followup{border-left:3px solid #78edc2;padding:0 1rem;margin:1.25rem 0}
+#followup[hidden]{display:none}#followup p{margin:6px 0}nav{flex-wrap:wrap;justify-content:flex-start;gap:8px}button{font-size:.9rem}
+.detail{margin:4px 0 14px}footer{display:flex;gap:24px;flex-wrap:wrap}
+</style>
+<header><strong>Strudy</strong><a href="/output/updated/lessons/review.html">All lessons ↗</a></header>
+<main><h1>Scene review</h1><p id="status" role="status">Reading local results…</p>
+<progress id="bar" value="0" max="1"></progress>
+<div id="numbers"></div>
+<p id="explain">The local model matches the diagram to one of two speech transcripts in both orders, then checks the motion. A second model compares the final sampled diagram with both transcripts. Both checks must pass. Captions are hidden. These checks cannot measure how much a viewer learns.</p>
+<p id="paired"></p>
+<section id="followup" hidden><strong>Independent review</strong><p id="result"></p><small>Each version is scored alone at matching times. The review checks readable evidence, picture and speech similarity, timing, and two orders of the scoring rubric. Conflicting or insufficient evidence stays open.</small></section>
+<section id="events" hidden><strong>Event review</strong><p id="eventResult"></p><small>Eight samples per scene. The local models check spoken phrases against visible terms, identify similar sentences and describe the pictures without audio. A decision needs two different sources of support with no opposing votes.</small></section>
+<section id="repair" hidden><strong>Local revision rounds</strong><p id="repairResult"></p><p id="extraCheck"></p><p id="freshCheck"></p><a href="/output/updated/lessons/conflict-report.json">Inspect measurements ↗</a> <a id="checkLink" hidden href="/output/updated/lessons/conflict-holdout.json">Fixed samples ↗</a> <a id="freshLink" hidden href="/output/updated/lessons/conflict-fresh.json">New samples ↗</a></section>
+<nav><button id="issues" aria-pressed="true">Needs review</button><button id="recent" hidden aria-pressed="false">Latest round</button><button id="edits" aria-pressed="false">Revised scenes</button><button id="unstable" aria-pressed="false">Order-sensitive</button><button id="unknown" hidden aria-pressed="false">Earlier ties</button><button id="retry" hidden aria-pressed="false">Retested edits</button></nav>
+<div id="lessons"></div>
+<footer><a href="/output/updated/lessons/all-scenes.json">Scene data ↗</a><a href="/output/updated/lessons/adjudication.json">Comparison data ↗</a><a href="/output/updated/lessons/events.json">Event data ↗</a></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+let filter=new URLSearchParams(location.search).get('review')==='latest'?'recent':false;
+let showEdits=!!filter, data, last;
+const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const reasons={static:'Too little visible change',contradiction:'Motion conflict',unclear:'Uncertain match',similarity:'Weak visual match'};
+function explanation(votes){
+ const names={visibleTerms:'readable terms',semanticMargin:'speech similarity',timing:'timing',movement:'movement',evidence:'claim support',eventSupport:'timed phrases',hardMatch:'similar sentence test',blindRetrieval:'blind descriptions',lessonRank:'lesson-wide retrieval'};
+ const support=direction=>Object.entries(votes||{}).filter(([,vote])=>vote===direction).map(([key])=>names[key]);
+ const revised=support(1),original=support(-1);
+ const lines=[];
+ if(revised.length)lines.push('Revision favored by '+revised.join(', ')+'.');
+ if(original.length)lines.push('Original favored by '+original.join(', ')+'.');
+ if(revised.length&&original.length)lines.push('Signals conflict.');
+ else if(revised.length+original.length<2)lines.push('Fewer than two stable signals.');
+ else if(votes.eventSupport!==undefined&&[[votes.visibleTerms,votes.eventSupport],[votes.semanticMargin,votes.timing,votes.lessonRank],[votes.evidence,votes.movement,votes.hardMatch,votes.blindRetrieval]].filter(x=>x.some(Boolean)).length<2)lines.push('Support comes from one source only.');
+ return lines.join(' ');
+}
+function draw(){
+ if(!data)return;
+ const t=data.totals;
+ const votes=t.preference;
+ const runs=t.conflicts;
+ el('checkLink').hidden=!t.holdout;
+ el('extraCheck').textContent=t.holdout?'Across four fixed samples per scene, the correct speech ranked higher on average in '+t.holdout.after.positive+' of '+t.holdout.after.scenes+' scenes. Correct image order outscored reversed order in '+t.holdout.after.orderSensitive+'.':'';
+ el('freshLink').hidden=!t.fresh;
+ el('freshCheck').textContent=t.fresh?'At four additional times per scene excluded from revision, the correct speech ranked higher in '+t.fresh.after.positive+' of '+t.fresh.after.scenes+' scenes on average, up against '+t.fresh.before.positive+' in the previous cut.':'';
+ if(!runs&&filter==='recent'){filter=false;showEdits=false}
+ el('repair').hidden=el('recent').hidden=!runs;
+ el('recent').setAttribute('aria-pressed',String(filter==='recent'));
+ if(runs){
+   el('recent').textContent='Latest round · '+runs.targets;
+   el('repairResult').textContent=runs.verified+' of '+runs.targets+' revisions passed against both earlier cuts. '+(runs.targets-runs.changed)+' edits were kept as published. Audio replayed for '+runs.heard+' scenes.';
+ }
+ const again=t.reassessment;
+ const total=again?Object.values(again).reduce((a,b)=>a+b,0):0;
+ el('followup').hidden=!total;el('unstable').hidden=!total;
+ el('unstable').setAttribute('aria-pressed',String(filter===true));
+ const events=t.eventCohorts, count=x=>x?Object.values(x).reduce((a,b)=>a+b,0):0;
+ const n=count(events?.inconclusive),m=count(events?.original);
+ el('events').hidden=!n&&!m;
+ el('unknown').hidden=!n;el('retry').hidden=!m;
+ el('unknown').textContent='Earlier undecided · '+n;el('retry').textContent='Retested edits · '+m;
+ el('unknown').setAttribute('aria-pressed',String(filter==='inconclusive'));
+ el('retry').setAttribute('aria-pressed',String(filter==='original'));
+ if(n||m)el('eventResult').textContent='Of '+n+' undecided comparisons, '+events.inconclusive.revised+' favor the revision, '+events.inconclusive.original+' favor the original and '+events.inconclusive.inconclusive+' remain open. Of '+m+' retested edits, '+events.original.revised+' now favor the revision.';
+ if(total)el('result').textContent=total+' earlier comparisons changed with screen position. Scoring separately favored '+again.revised+' revisions and '+again.original+' originals. '+(again.inconclusive+again.equal)+' remain undecided.';
+ if(votes)el('paired').textContent='Separate comparison in both display orders · '+votes.revised+' favored the revision, '+votes.original+' favored the original, '+(votes.equal+votes.inconclusive)+' had no stable preference, '+votes.pending+' pending.';
+ el('status').textContent=t.checked+' of '+t.total+' scenes checked · '+t.videos+' lessons · '+(data.verified?'Verified cuts':'Review in progress');
+ el('bar').max=t.total;el('bar').value=t.checked;
+ const stats=[['Audio reviewed',t.heard],['Passed before',t.combinedBefore],['Passing now',t.combined],['Revised',t.replaced]];
+ el('numbers').replaceChildren(...stats.map(([name,v])=>{const a=make('article','');a.append(make('small',name),make('strong',v));return a}));
+ el('issues').textContent='Needs review · '+t.pending; el('issues').setAttribute('aria-pressed',String(!showEdits));el('edits').setAttribute('aria-pressed',String(showEdits&&!filter));
+ const expanded=new Set([...document.querySelectorAll('details[open]')].map(x=>x.id));
+ el('lessons').replaceChildren(...data.lessons.map(r=>{
+   const d=make('details',''),s=make('summary',''),title=make('div',r.title);
+   d.id=r.document;d.open=expanded.has(d.id);
+   title.append(make('small',r.checked===r.total?r.combinedBefore+' → '+r.combined+' of '+r.total+' passed · '+r.replaced+' revised':r.checked+' of '+r.total+' checked'));
+   s.append(title);d.append(s);
+   const href='studio.html?'+new URLSearchParams({id:r.document,edition:'topics',lesson:1});
+   const a=make('a','Play lesson ↗');a.href=href;d.append(a);
+   const reviewing=typeof filter==='string';
+   const scenes=filter==='recent'?r.edits.filter(x=>x.repairRounds):reviewing?r.edits.filter(x=>x.eventCohort===filter):filter?r.edits.filter(x=>x.previouslyUnstable):showEdits?r.edits:r.unresolved;
+   if(reviewing&&!scenes.length)return null;
+   if(reviewing)d.open=true;
+   if(!scenes.length)d.append(make('p',r.checked<r.total?'Waiting for review.':'No scenes in this list.'));
+   for(const scene of scenes){
+    const link=make('a','');link.className='line';link.href=href+'&t='+scene.time;
+    const label={original:'Original preferred',revised:'Revision preferred',equal:'Tie',inconclusive:'Inconclusive'};
+    const verdict=reviewing?scene.eventVerdict:filter?scene.secondOpinion:scene.preference;
+    link.append(make('time',stamp(scene.time)),make('span','Scene '+scene.scene+' · '+(showEdits?label[verdict]||'Revised':reasons[scene.reason]||'Check')),make('span','▶'));d.append(link);
+    if(showEdits && scene.secondOpinion){
+     const detail=make('small',filter?'Direct comparison · '+(label[scene.preference]||'Pending'):'Independent review · '+label[scene.secondOpinion]);
+     if(scene.repairRounds)detail.prepend(make('small',scene.repairRounds+' rounds · '+(scene.improved?'Improved':'Still open')+' · Initial diagnosis in quarter '+scene.quarter+' — '+scene.diagnosis));
+     if(scene.holdoutMargin<=0){
+       const caution=make('small','Check the early frames · The alternate sentence scored higher across the extra samples on average.'+(scene.priorHoldoutMargin>0?' This changed after revision.':''));
+       caution.style.color='#ffbf7f';detail.append(caution);
+     }
+     if(scene.secondOpinion!=='equal')detail.append(make('small',explanation(reviewing?scene.eventVotes:scene.votes)));
+     if(scene.previousVideo){const previous=make('a','Watch previous edit');previous.href=scene.previousVideo+'#t='+scene.time;detail.append(previous)}
+     detail.className='detail';d.append(detail)
+    }
+    if(showEdits && r.original){
+     const old=make('a','Compare original at '+stamp(scene.time));old.href=r.original+'#t='+scene.time;d.append(old)
+    }
+   }
+   return d
+ }).filter(Boolean));
+}
+el('issues').onclick=()=>{filter=false;showEdits=false;draw()};el('edits').onclick=()=>{filter=false;showEdits=true;draw()};
+el('unstable').onclick=()=>{filter=true;showEdits=true;draw()};
+el('unknown').onclick=()=>{filter='inconclusive';showEdits=true;draw()};
+el('retry').onclick=()=>{filter='original';showEdits=true;draw()};
+el('recent').onclick=()=>{filter='recent';showEdits=true;draw()};
+async function refresh(){
+ try{const r=await fetch('/output/updated/lessons/all-scenes.json',{cache:'no-store'});if(!r.ok)throw Error();const x=await r.json();if(last!==x.updated){data=x;last=x.updated;draw()}}
+ catch{el('status').textContent='Local measurements are unavailable. Retrying…'}
+}
+refresh();setInterval(refresh,20000);
+</script></html>

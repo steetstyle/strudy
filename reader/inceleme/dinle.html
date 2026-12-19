@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strudy · Dinleme deneyi</title>
+<style>
+:root{color-scheme:light;--ink:#122e31;--sub:#425e60;--line:#c5d2cd;--green:#08624e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f7f6ef;font:16px/1.55 system-ui,sans-serif}
+main{max-width:800px;padding:36px 22px 48px;margin:auto}
+header,.choice,.row,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
+header small{letter-spacing:2px;text-transform:uppercase;font-weight:700}
+h1,h2{line-height:1.13;font-family:Georgia,serif;font-weight:normal;margin:26px 0 12px}
+h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1px}
+h2{font-size:30px}
+p{margin:8px 0 16px;color:var(--sub)}
+button,select{font:inherit;color:inherit;border:1px solid #8ba29a;border-radius:9px;background:white;padding:9px 14px;cursor:pointer}
+button:hover:not(:disabled),button[aria-pressed=true]{background:#ffdf85;color:#143431}
+button:disabled{cursor:default;opacity:.52}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #bd6108;outline-offset:2px}
+.toolbar{margin:24px 0 16px}
+select{flex:auto;min-width:0;max-width:100%;font-weight:600}
+.tracks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{background:white;border:1px solid var(--line);padding:20px;border-radius:15px}
+.letter{font:36px Georgia,serif;margin-right:auto}
+.track{background:var(--green);color:white;border-color:transparent;min-width:106px}
+input{width:100%;margin:20px 0 2px;accent-color:var(--green);cursor:pointer}
+time,small{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+output{display:block;font-weight:600}
+output:not(:empty){padding-top:10px}
+.choice{margin:18px 0 6px}
+.choice b{margin-right:auto}
+#status{min-height:24px;margin:4px 0}
+section{border-top:1px solid var(--line);margin-top:26px}
+.case{display:grid;grid-template-columns:134px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.case p{margin:3px 0}
+.case button{font-variant-numeric:tabular-nums}
+.cases{display:grid;gap:6px}
+.cases .after{color:var(--ink);background:transparent;border:1px solid currentColor}
+#check article{margin-top:12px}
+#heard{font-size:14px}
+a{color:var(--green);text-underline-offset:3px}
+footer{margin-top:18px}
+@media(max-width:550px){main{padding:21px 16px}.tracks{grid-template-columns:1fr}article{padding:14px}.case{grid-template-columns:1fr;gap:6px}.case button{justify-self:start}.choice b{width:100%}.toolbar select{width:100%}input{margin:10px 0 0}}
+</style>
+<main>
+<header><small>Strudy / Ses</small><small>Yerel dinleme deneyi</small></header>
+<h1>Hangi anlatıcıyı daha rahat takip ediyorsun?</h1>
+<p>Aynı İngilizce pasajı iki kez dinle. Kelimelerin açıklığına, cümleler arasındaki duraklara ve sonda sesin değişip değişmediğine dikkat et. Seçimini yapınca iki kaydın adını göreceksin.</p>
+<div class="toolbar">
+<select id="pair" aria-label="Karşılaştırma">
+<option>Makale sesleri · Kısa kitap pasajı</option>
+<option>Aynı ses · Cümle ve paragraf ritmi</option>
+<option>İki farklı anlatıcı · Uzun pasaj</option>
+<option>İki farklı üretim · Hız ve netlik</option>
+</select>
+<button id="again">Yeniden karıştır</button>
+</div>
+<div class="tracks"></div>
+<div class="choice" id="vote"><b>Hangisini tercih edersin?</b>
+<button>A</button><button>B</button><button>Kararsızım</button></div>
+<p id="status" role="status"></p>
+<small>Örnekler rastgele sırada. Oynatma düzeyi bu dosyalarda ölçülen yaklaşık −28,3 LUFS değerine eşitlenir. Seçimin kaydedilmez.</small>
+<section>
+<h2 id="fark">Önce ve sonra</h2>
+<p>İlk düğmeyle eski kaydı, “Yeni” ile düzeltilen kısmı dinle. Yeni sürümde üs açıkça söylenir, tablo satırı anlatımı bölmez ve özet her iki BLEU değerinin nerede geçtiğini belirtir. <a href="../player/?id=p03_vaswani2017">Oynatıcıda aç</a></p>
+<div class="case"><button data-from="1391" data-to="1400.2">▶ 23:11</button><div><b>Üs mü, çıkarma mı?</b>
+<p>Adam formülündeki epsilon 10⁻⁹. Seslendirme girdisinde “ten minus nine” yazıyor. <a href="../../output/p03_vaswani2017/pages/p007.png" target="_blank" rel="noopener">Sayfa 7, bölüm 5.3</a></p></div></div>
+<div class="case"><button data-from="1432.5" data-to="1447.2">▶ 23:52</button><div><b>Tablo cümlenin arasına giriyor</b>
+<p>Düzenlileştirmeyi anlatan cümleden sonra tablonun başlığından ve ilk satırından parçalar geliyor. <a href="../../output/p03_vaswani2017/pages/p008.png" target="_blank" rel="noopener">Sayfa 8, Tablo 2</a></p></div></div>
+<div class="case"><button data-from="236.5" data-to="247.6" data-summary="1">▶ Özet 3:56</button><div><b>Bir ölçüm, iki değer</b>
+<p>İngilizce–Fransızca BLEU puanını dinle. <a href="../../output/p03_vaswani2017/pages/p001.png" target="_blank" rel="noopener">İlk sayfada</a> ve <a href="../../output/p03_vaswani2017/pages/p008.png" target="_blank" rel="noopener">Tablo 2’de</a> 41,8 yazıyor. Aynı sayfada bölüm 6.1 ise 41,0 veriyor.</p></div></div>
+<p id="notice" role="status"></p>
+</section>
+<section id="check" hidden>
+<h2>İnceleme için işaretlenen parçalar</h2>
+<p id="flagCount"></p>
+<div class="toolbar"><select id="flag" aria-label="İncelenecek parça"></select>
+<button id="listenFlag">▶ Dinle</button></div>
+<article><b>Seslendirme metni</b><p id="expected" lang="en"></p>
+<b>Ses tanımanın duyduğu</b><p id="heard" lang="en"></p>
+<small id="errorRate"></small></article>
+</section>
+<footer><small>Tüm kayıtlar bu projedeki <code>output</code> klasöründen okunur. Tarayıcı ses düzeyine müdahale ediyorsa masaüstünde dene.</small></footer>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const pairs = [
+  [["mix/voxcpm_mix01_desc", "VoxCPM2 · mix01_desc", -16.4],["mix/voxcpm_mix_c_p", "VoxCPM2 · mix_c_p", -17.8]],
+  [["ab/A_simdiki", "Ming · Charlotte, cümle cümle", -24.1],["ab/B_tek_parca", "Ming · Charlotte, tek parça", -25.9]],
+  [["ab/E_kokoro_bf_emma", "Kokoro · Emma", -23.6],["ab/F_voxcpm_narrator_f", "VoxCPM2 · narrator_f", -28.3]],
+  [["ab/C_klon_tek_parca", "Ming · Charlotte klonu", -25.4],["ab/D_george_tek_parca", "Ming · George", -24.9]]
+];
+let playing = null, samples = [], heard = new Set();
+const votes = [...document.querySelectorAll("#vote button")];
+const clock = t => Math.floor(t/60) + ":" + String(Math.floor(t%60)).padStart(2,"0");
+function stop() { if (playing) playing.pause(); playing = null; }
+function bind(audio, btn, label, status) {
+  btn.onclick = async () => {
+    const resume = playing !== audio || audio.paused;
+    stop();
+    if (!resume) return;
+    playing = audio;
+    try { await audio.play(); }
+    catch (e) {
+      if (e.name !== "AbortError") status.textContent = "Ses açılamadı. Yerel kayıtları ve sunucuyu kontrol et.";
+    }
+  };
+  audio.onplay = () => { btn.textContent = "Ⅱ Duraklat"; };
+  audio.onpause = () => { btn.textContent = label; };
+}
+function reset() {
+  stop();
+  heard.clear();
+  $("#status").textContent = "Tercih için iki kaydı da başlat.";
+  votes.forEach(b => { b.disabled = true; b.removeAttribute("aria-pressed"); });
+  $(".tracks").replaceChildren();
+  const pair = [...pairs[$("#pair").selectedIndex]];
+  if (Math.random() < .5) pair.reverse();
+  samples = pair.map(([file, name, level], i) => {
+    const id = "AB"[i], el = document.createElement("article");
+    el.innerHTML = '<div class="row"><b class="letter">'+id+'</b><button class="track">▶ Dinle</button></div>'
+      + '<input type="range" min="0" max="1" value="0" step=".05" disabled aria-label="'+id+' konumu">'
+      + '<time>0:00</time><output></output>';
+    $(".tracks").append(el);
+    const audio = new Audio("../../output/samples/"+file+".wav");
+    const seek = el.querySelector("input"), btn = el.querySelector("button");
+    const gain = 10 ** ((-28.3 - level) / 20);
+    audio.volume = Math.min(1, gain);
+    btn.setAttribute("aria-label", id + " kaydını oynat veya duraklat");
+    bind(audio, btn, "▶ Dinle", $("#status"));
+    audio.onplaying = () => {
+      if (!el.isConnected) return;
+      heard.add(i);
+      if (heard.size === 2 && !votes[0].hasAttribute("aria-pressed")) {
+        votes.forEach(b => b.disabled = false);
+        $("#status").textContent = "Tercihini seçerek kayıtları gör.";
+      }
+      if (Math.abs(audio.volume - gain) > .01) $("#status").textContent = "Tarayıcı düzeyi eşitleyemedi.";
+    };
+    seek.oninput = () => { audio.currentTime = +seek.value; };
+    audio.onloadedmetadata = () => {
+      seek.max = audio.duration;
+      seek.disabled = false;
+      audio.ontimeupdate();
+    };
+    audio.ontimeupdate = () => {
+      seek.value = audio.currentTime;
+      el.querySelector("time").textContent = clock(audio.currentTime) + " / " + clock(audio.duration || 0);
+    };
+    return {audio, name, el};
+  });
+}
+votes.forEach((b,i) => b.onclick = () => {
+  votes.forEach(v => v.setAttribute("aria-pressed", String(v === b)));
+  samples.forEach(s => { s.el.querySelector("output").textContent = s.name; });
+  $("#status").textContent = i < 2 ? "Tercihin " + samples[i].name : "İki sesi de tekrar dinleyebilirsin.";
+});
+$("#again").onclick = reset;
+$("#pair").onchange = reset;
+function example(btn, path, from, to, lufs) {
+  const audio = new Audio();
+  audio.preload = "metadata";
+  audio.volume = Math.min(1,10 ** ((-28.3 - lufs) / 20));
+  bind(audio, btn, btn.textContent, $("#notice"));
+  audio.onloadedmetadata = () => { audio.currentTime = from; };
+  audio.ontimeupdate = () => {
+    if (audio.currentTime >= to) { audio.pause(); audio.currentTime = from; }
+  };
+  audio.src = path;
+}
+const cases=[...document.querySelectorAll(".case button")];
+for (const btn of cases) {
+  const name = btn.dataset.summary ? "summary" : "audio";
+  example(btn,"../../output/p03_vaswani2017/"+name+".m4a",+btn.dataset.from,+btn.dataset.to,-18.5);
+}
+async function comparisons() {
+  const path="../../output/updated/p03_vaswani2017/";
+  const [book,notes]=await Promise.all(["book","summary"].map(async name=>(await fetch(path+name+".json")).json()));
+  const words=book.pages.flatMap(p=>p.words);
+  const exp=words.find(w=>w.t.includes("10^−9"));
+  const regular=words.find(w=>w.t==="5.4");
+  const dropout=words.find(w=>w.t==="Residual" && w.s>regular.s);
+  const score=notes.sections.flatMap(sec=>sec.sentences).find(s=>s.text.includes("41.8") && s.text.includes("41.0"));
+  const pairs=[[book,exp.s-7,exp.e+.4],[book,regular.s-.12,dropout.s+6],[notes,score.s-.12,score.e+.3]];
+  pairs.forEach(([d,start,end],i)=>{
+    if (!d.audio || !Number.isFinite(start+end)) return;
+    const box=document.createElement("div"), btn=document.createElement("button");
+    box.className="cases";
+    btn.className="after";
+    btn.textContent="▶ Yeni "+clock(start);
+    cases[i].before(box);
+    box.append(cases[i],btn);
+    example(btn,path+d.audio,start,end,d.loudness.LUFS);
+  });
+  const qc = await (await fetch(path+"qc.json")).json();
+  const labels={numbers:"Sayı",units:"Birim veya işlem",check_language:"Dil veya ad",
+    ending:"Cümle sonu",repeat:"Tekrar",unaligned:"Hizalama"};
+  const list=[];
+  for (const [track,name,rows] of [[book,"Tam metin",qc],[notes,"Özet",notes.qc || []]]) {
+    for (const row of rows) {
+      if (!row.flags?.length || !Number.isFinite(row.start+row.end)) continue;
+      const title=name+" · "+clock(row.start)+" · "+row.flags.map(f=>labels[f]||f).join(", ");
+      $("#flag").add(new Option(title,list.length));
+      list.push({track,row});
+    }
+  }
+  if (!list.length) return;
+  $("#flagCount").textContent=list.length+" parçada sayı, birim, ad veya telaffuz kontrolü önerildi. Ses tanıma da yanılabilir. Metni dinleyerek karşılaştır.";
+  $("#flag").onchange=()=>{
+    stop();
+    const {track,row}=list[+$("#flag").value];
+    $("#expected").textContent=row.text;
+    $("#heard").textContent=row.heard;
+    $("#errorRate").textContent="Karakter hata oranı %"+(100*row.cer).toLocaleString("tr-TR",{maximumFractionDigits:2});
+    const btn=$("#listenFlag");
+    btn.textContent="▶ Dinle";
+    example(btn,path+track.audio,row.start,row.end,track.loudness.LUFS);
+  };
+  $("#check").hidden=false;
+  $("#flag").onchange();
+}
+comparisons().catch(()=>$("#notice").textContent="Yeni kayıt henüz hazır değil. Eski örnekleri dinleyebilirsin.");
+reset();
+</script>
+</html>

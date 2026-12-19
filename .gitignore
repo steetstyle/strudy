@@ -1,0 +1,52 @@
+# Üretilen çıktılar
+output/
+sources/
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node / arayüz
+node_modules/
+reader/ui/.kit/
+
+# Medya ve model dosyaları (yerelde üretilir)
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.mp4
+*.webm
+*.mkv
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Gizli bilgiler
+.env
+.env.*
+*.key
+*.pem
+
+# Loglar ve geçici dosyalar
+*.log
+*.tmp
+.cache/
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Claude Code yerel ayarları
+.claude/settings.local.json

@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "reader",
+      "runtimeExecutable": "C:\\Users\\bosta\\.strudy\\main\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "reader/serve.py",
+        "--port",
+        "8765"
+      ],
+      "port": 8765
+    }
+  ]
+}

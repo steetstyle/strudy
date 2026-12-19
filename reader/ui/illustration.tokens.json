@@ -1,0 +1,11 @@
+{
+ "roles": {
+  "cover":"#103e33","cover-ink":"#fffcef","cover-muted":"#d6ece2",
+  "cover-action":"#cfefae","cover-button":"#113d2d"
+ },
+ "spine":"#000000","shine":"#ffffff",
+ "prints":[
+  ["#183b67","#86d4f1","#f2ecc7"],["#cb5d36","#fde0a4","#6d362d"],["#315b45","#cce085","#fbdda2"],
+  ["#544279","#d3befa","#f8c799"],["#ebbc57","#733b22","#fff1cf"],["#a74548","#ffbb9c","#ffedbd"]
+ ]
+}

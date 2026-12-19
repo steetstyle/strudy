@@ -1,0 +1,103 @@
+header { padding: 12px max(16px,calc((100vw - 1060px)/2)); gap:10px }
+.row, #prefs { width:100%; flex-wrap:wrap; gap:10px }
+.row .group, #prefs .group, .refs { flex-wrap:wrap }
+#source, #toc { min-width:0; flex:1 1 200px; max-width:none }
+#source { font-weight:600 }
+#libraryLink { color:var(--accent); font-size:14px; font-weight:600; text-decoration:none; padding:5px 4px }
+#libraryLink:hover { text-decoration:underline }
+#listenLink,#scopeLink {color:var(--accent);font-weight:600;text-underline-offset:4px}
+#progress { min-width:140px }
+#seek { min-width:50px }
+#play { width:109px }
+#speed { width:128px }
+#prefs, .nav { border-top:1px solid var(--border); padding-top:9px }
+#prefs label { padding-right:12px }
+#practiceTools {font-size:14px;gap:8px;flex-wrap:wrap}
+#places {max-width:min(300px,80vw);min-width:0}
+#asideOpts { margin-top:10px; gap:6px; font-size:13px }
+#asideOpts select { padding:4px; max-width:160px }
+#pageInfo { min-width:92px; text-align:center }
+#prevPage, #nextPage { width:33px }
+#view { margin-left:auto }
+button, select, input { accent-color:var(--accent) }
+button:disabled { opacity:.5; cursor:default }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+#textView, #listen { width:min(100%,74ch); padding:clamp(20px,4vw,64px); border-radius:8px;
+  background:var(--panel); font:var(--size,21px)/1.75 Georgia,serif; overflow-wrap:anywhere }
+#textView p { margin:0 0 1em }
+#textView span.cur { background:var(--word); border-radius:3px }
+#textView span.timed:hover { text-decoration:underline; text-decoration-color:var(--border) }
+#textView p.tableRow { background:var(--bg); margin:0 0 3px; padding:5px 12px; font:0.84em/1.5 system-ui; font-variant-numeric:tabular-nums }
+#listen { text-align:center; margin-top:5vh; line-height:1.24 }
+#listen small, .answer, dialog h3 { color:var(--accent) }
+#listen small { letter-spacing:.12em; font:600 13px system-ui }
+#listen h1 { font-weight:500; font-size:clamp(26px,4vw,42px) }
+#study, dialog button.primary { background:#205e56; color:white; border-color:#205e56 }
+dialog { color:var(--ink); background:var(--panel); width:min(780px,95vw); border:1px solid var(--border);
+  border-radius:16px; padding:0; max-height:86dvh; overflow:auto; overscroll-behavior:contain; box-shadow:0 20px 60px #0003 }
+dialog::backdrop { background:rgba(17,24,32,.48); backdrop-filter:blur(5px) }
+body:has(dialog[open]) { overflow:hidden }
+.sheetTop { display:flex; align-items:center; justify-content:space-between; background:var(--panel); top:0;
+  position:sticky; padding:12px 24px; border-bottom:1px solid var(--border); z-index:2 }
+dialog button, #sumEvidence select { color:inherit; background:var(--bg); font:inherit; padding:6px 11px;
+  border:1px solid var(--border); border-radius:8px; cursor:pointer; margin-right:4px }
+dialog button:hover, dialog summary:hover { color:var(--accent); border-color:var(--accent) }
+dialog button.primary:hover, #study:hover { color:white; background:#16443e }
+#sheetBody { padding:12px clamp(16px,4vw,40px) 36px; overflow-wrap:anywhere }
+#sheetBody h2 { line-height:1.25 }
+#sheetBody h3 { margin:32px 0 0; font-size:17px }
+.note { padding:15px 0; border-bottom:1px solid var(--border) }
+.note p,.prompt,blockquote { font:19px/1.55 Georgia,serif; margin:0 0 10px }
+.note p.surround { padding-left:13px; border-left:3px solid var(--accent); font-size:18px }
+.note .quoteHint { display:block; color:var(--muted); margin:0 0 9px }
+.prompt { margin:24px 0; font-size:22px }
+.note details { display:inline-block; vertical-align:middle; max-width:100%; cursor:pointer }
+.note details[open] { display:block; margin-bottom:10px }
+.note summary,dialog button.link { color:var(--muted); font:13px system-ui }
+dialog button.link { background:none; border:none; text-decoration:underline; color:var(--accent) }
+.warning, dialog button.warning, .note summary.warning { color:var(--accent); font-weight:650 }
+blockquote { margin:12px 0; padding:8px 12px; font-size:16px; border-left:3px solid #77998e; background:var(--bg) }
+.refs { margin:10px 0; font-size:13px }
+#sumEvidence { margin:8px 0 0; flex-wrap:wrap; font-size:14px }
+body #sumPanel { bottom:18px; max-height:42dvh; overflow:auto }
+#sumHead { flex-wrap:wrap }
+#sumSec { max-width:50%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+@media(max-width:780px) {
+  header { padding:8px; gap:7px }
+  .row { gap:6px }
+  #source, #toc { flex:1 1 40%; width:0 }
+  .actions { width:100% }
+  header button, header select { padding:6px 8px; font-size:13px }
+  #speed { width:85px }
+  #help, #sumText .next { display:none }
+  #transport { justify-content:space-between }
+  #progress { order:3; flex-basis:100% }
+  .nav { padding-top:6px }
+  #pageInfo { min-width:74px; font-size:12px }
+  #view { margin-left:0 }
+  #prevPage,#nextPage { width:28px }
+  main { padding:10px 6px 80px }
+  body #sumPanel { bottom:8px; padding:10px; font-size:15px }
+  .actions { gap:5px }
+  .actions button { padding:6px; flex:auto }
+}
+@media(max-height:560px) { header { position:static } }
+
+.noteTabs,.scopeIntro,.coverageStats,.scopeRow,.filters { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+.noteTabs { position:sticky; top:58px; z-index:1; background:var(--panel); padding:10px 0; border-bottom:1px solid var(--border) }
+.noteTabs button,.filters button { flex:auto; margin:0; font-weight:550; background:transparent }
+.noteTabs [aria-pressed=true],.filters [aria-pressed=true] { color:white; background:#205e56; border-color:#205e56 }
+.scopeIntro,.coverageStats>div { padding:12px 16px; border-radius:10px; background:var(--bg); line-height:1.7 }
+.scopeIntro { justify-content:space-between; margin:8px 0 12px }
+.scopeIntro .link { margin:0; padding:0; color:var(--accent) }
+.coverageStats>div { flex:1 1 180px; font-variant-numeric:tabular-nums }
+.scopeRow { border-bottom:1px solid var(--border); padding:14px 0 }
+.scopeRow>div { flex:1; min-width:145px }
+.scopeRow small { display:block; margin-top:4px; font-size:13px }
+.scopeRow button { font-size:13px }
+.filters { margin:16px 0; font-size:13px }
+.sectionAnchor,.note { scroll-margin-top:148px }
+.questionCue { font-size:15px; font-weight:600; margin:0 0 8px }
+.sourceExtra,.methodology { color:var(--muted); font-size:13px; margin-top:18px }
+.note strong.warning { display:block; margin-bottom:8px }
+@media(max-width:550px){ .noteTabs { font-size:13px } .noteTabs button { padding:8px 4px } }

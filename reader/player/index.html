@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="strudy" data-density="touch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="brand.svg">
+<script src="theme.js"></script>
+<title>Sesli Okuyucu</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
+    --accent: #c2410c; --word: rgba(255, 196, 0, 0.55); --line: rgba(255, 220, 120, 0.22);
+    --border: #ddd8cc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #18181b; --panel: #232326; --ink: #ececf0; --muted: #a0a0a8; --border: #34343a;
+            --word: rgba(255, 196, 0, 0.6); --line: rgba(255, 220, 120, 0.16); --accent: #fb923c; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
+  }
+  #source { max-width: 300px; } #toc { max-width: 280px; }
+  header select, header button {
+    font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  header button:hover { border-color: var(--accent); }
+  #play { min-width: 92px; font-weight: 600; background: var(--accent); color: #fff; border-color: var(--accent); }
+  .group { display: flex; align-items: center; gap: 8px; }
+  [hidden] { display: none !important; }
+  #speed { width: 160px; accent-color: var(--accent); }
+  #speedVal { font-variant-numeric: tabular-nums; min-width: 42px; font-weight: 600; }
+  #progress { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-width: 200px; }
+  #seek { flex: 1; accent-color: var(--accent); }
+  .muted { color: var(--muted); font-variant-numeric: tabular-nums; }
+  label.chk { display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; }
+  main { display: flex; justify-content: center; padding: 20px 12px 80px; }
+  #pageWrap { position: relative; width: min(100%, var(--pw, 900px)); box-shadow: 0 2px 16px rgba(0,0,0,.15);
+    background: #fff; line-height: 0; }
+  #pageImg { width: 100%; height: auto; display: block; user-select: none; }
+  #overlay { position: absolute; inset: 0; }
+  .w { position: absolute; cursor: pointer; border-radius: 2px; }
+  .w:hover { outline: 1px solid rgba(194, 65, 12, .5); }
+  .w.cur { background: var(--word); box-shadow: 0 0 0 1px rgba(200,140,0,.6); }
+  .lineHL { position: absolute; background: var(--line); pointer-events: none; border-radius: 3px; }
+  #help { position: fixed; right: 12px; bottom: 12px; font-size: 12px; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  #asideNow { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); display: flex; gap: 10px;
+    align-items: center; font-size: 13px; background: var(--panel); border: 1px solid var(--accent);
+    border-radius: 8px; padding: 5px 6px 5px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  #empty { padding: 60px; text-align: center; color: var(--muted); line-height: 1.6; }
+</style>
+<link rel="stylesheet" href="study.css">
+<link rel="stylesheet" href="assets/strudy.css">
+<link rel="stylesheet" href="reading.css">
+</head>
+<body>
+<header>
+  <div class="readerTop"><a href="library.html" class="wordmark" aria-label="Strudy kütüphanesine dön"><img src="brand.svg" alt="">Strudy</a>
+    <button id="showTools" aria-expanded="false" aria-controls="readerTools">Okuma araçları <span aria-hidden="true">⌄</span></button>
+  </div>
+  <div id="readerTools">
+  <div class="group row">
+    <select id="source" aria-label="Kitap ya da makale"></select>
+    <select id="toc" aria-label="İçindekiler"></select>
+    <div class="group actions">
+      <a id="libraryLink" href="library.html" hidden>Kütüphane</a>
+      <a id="scopeLink" hidden>Kapsamlı özet</a>
+      <a id="listenLink" hidden>Akıcı dinle</a>
+      <button id="notes" hidden>Özeti oku</button>
+      <button id="sumBtn" title="Kısa özet sesi (O)" hidden>Kısa özeti dinle</button>
+      <button id="study" hidden>Çalış</button>
+      <button id="options" aria-expanded="false" aria-controls="prefs">Ayarlar</button>
+    </div>
+  </div>
+  </div>
+  <div class="group row" id="transport">
+    <div class="group">
+      <button id="prevSent" title="Önceki cümle (←)" aria-label="Önceki cümle">⟨</button>
+      <button id="play" title="Oynat / Duraklat (Boşluk)">▶ Oynat</button>
+      <button id="nextSent" title="Sonraki cümle (→)" aria-label="Sonraki cümle">⟩</button>
+    </div>
+    <div id="progress">
+      <span id="tCur" class="muted">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Ses konumu">
+      <span id="tDur" class="muted">0:00</span>
+    </div>
+    <div class="group">
+      <input id="speed" type="range" min="0.5" max="2.5" step="0.05" value="1" aria-label="Hız">
+      <span id="speedVal">1.00×</span>
+    </div>
+  </div>
+  <div class="group row nav">
+    <div class="group">
+      <button id="prevPage" title="Önceki sayfa (PageUp)" aria-label="Önceki sayfa">‹</button>
+      <span id="pageInfo" class="muted">–</span>
+      <button id="nextPage" title="Sonraki sayfa (PageDown)" aria-label="Sonraki sayfa">›</button>
+    </div>
+    <select id="view" aria-label="Görünüm">
+      <option value="pdf">PDF sayfası</option>
+      <option value="text">Akıcı metin</option>
+      <option value="audio">Yalnız ses</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="followToggle" checked> Takip et</label>
+    <button id="returnTo" hidden>Okunan yere dön</button>
+    <span id="silent" class="muted" hidden>Ses hazırlanıyor · Metin ve özet hazır</span>
+  </div>
+  <div id="prefs" hidden>
+    <div class="group">
+      <label class="chk"><input type="checkbox" id="lineToggle" checked> Satır vurgusu</label>
+      <label class="chk"><input type="checkbox" id="autoStudy"> Bölüm bitince soru sor</label>
+      <label class="chk"><input type="checkbox" id="level" checked> Ses düzeyini dengele</label>
+      <label class="chk"><input type="checkbox" id="quiet"> Sesi kapat</label>
+      <label class="chk">Metin boyutu <input type="range" id="size" min="16" max="32" value="21"></label>
+    </div>
+    <div class="group" id="practiceTools" hidden>
+      <label for="pace">Dinleme biçimi</label>
+      <select id="pace"><option value="flow">Kesintisiz</option><option value="pause">Cümlede dur</option><option value="loop">Cümleyi tekrarla</option></select>
+      <button id="markTime">Yeri işaretle</button>
+      <select id="places" aria-label="İşaretli konuma git"></select>
+      <button id="forget" disabled>İşareti kaldır</button>
+    </div>
+
+
+  <div class="group" id="asideOpts" hidden title="Dipnotlar, şekil ve tablo açıklamaları ne zaman okunsun; yazar ve teşekkür listelerinde isimler nasıl okunsun; metin içi atıflar ve kaynakça okunsun mu">
+    <span class="muted">Dipnot</span><select id="opt-fn"></select>
+    <span class="muted">Şekil</span><select id="opt-fig"></select>
+    <span class="muted">Tablo</span><select id="opt-tab"></select>
+    <span class="muted">İsimler</span><select id="opt-names"></select>
+    <span class="muted">Atıflar</span><select id="opt-cite"></select>
+    <span class="muted">Kaynakça</span><select id="opt-ref"></select>
+  </div>
+  </div>
+</header>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheetTop"><strong id="sheetTitle"></strong><button id="closeSheet">Kapat</button></div>
+  <div id="sheetBody"></div>
+</dialog>
+<main>
+  <article id="textView" lang="en" hidden></article>
+  <article id="listen" hidden></article>
+  <div id="pageWrap" hidden>
+    <img id="pageImg" alt="PDF sayfası">
+    <div id="overlay"></div>
+  </div>
+  <div id="empty">Yükleniyor…</div>
+</main>
+<div id="asideNow" hidden><span id="asideLabel"></span>
+  <button id="asideSkip" title="Bu açıklamayı atla (S)">Atla ⏭</button></div>
+<div id="help">
+  <kbd>Boşluk</kbd> oynat · <kbd>←</kbd><kbd>→</kbd> cümle · <kbd>+</kbd><kbd>−</kbd> hız ·
+  <kbd>PgUp</kbd><kbd>PgDn</kbd> sayfa · kelimeye tıklayıp oradan dinle
+</div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+// Data layout (served from the project root by `python reader/serve.py` (needs HTTP Range for seeking)):
+//   output/index.json       -> { chapters: [{ id, title, group? }] }   group "Makaleler": one paper per entry
+//   output/papers.json      -> [{ id, label, group }]                 papers listed before they are built
+//   output/<id>/book.json   -> { title, audio, duration, pages: [{ image, width, height,
+//                                 words: [{ t, x0, y0, x1, y1, s, e, line, sent }] }],
+//                              sections?: [{ title, level, s }],       headings of a paper (table of contents)
+//                              asides?: [{ type: fn|fig|tab|auth|sur|cite|ref, label, s, e, sec }] }
+// An aside (footnote, figure/table caption) is recorded right after the sentence that mentions it,
+// spanning [s, e); `sec` is where its section ends. The player reads it there, at `sec`, or not at all.
+// Word boxes are fractions of the page image (0..1); s/e are seconds in the chapter audio.
+const ROOT = new URL("../../output/", location.href), REVISED = new URL("updated/", ROOT);
+const params = new URLSearchParams(location.search);
+let BASE = ROOT, editions = {}, generation = 0, transcript = null, guides = {};
+let topicIndex={}, bookIndex=null, topicText=null;
+const inBook=id=>bookIndex?.chapters.some(c=>c.id===id);
+async function getData(path, base = ROOT) {
+  try {
+    const response = await fetch(new URL(path, base), {cache: "no-cache"});
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+const $ = (id) => document.getElementById(id);
+const audio = $("audio"), img = $("pageImg"), overlay = $("overlay");
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("reader:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("reader:" + k, JSON.stringify(v)); } catch {} },
+};
+
+let chapters = [], book = null, chapterId = null;
+// Navigation is Source -> Table of contents. The book is one source whose contents are its chapters
+// (separate audio files); each paper is a source whose contents are its section headings (seek points).
+let sources = [], sourceKey = null, tocSec = -1;
+const PAPER_GROUP = "Makaleler", BOOK_LABEL = "Kitaplar";
+const isPaper = (c) => c.group === PAPER_GROUP || c.group === "Kaynaklar";
+const sourceOf = (c) => (isPaper(c) ? "p:" + c.id : "b:" + (c.group || "Kitap"));
+let all = [];            // every word of the chapter, in time order: { w, page, k (index on page) }
+let pageIdx = -1, wordEls = [], lineEls = [], cur = -1;
+let rate = store.get("speed", 1), seeking = false, lastSave = 0;
+const ASIDE_MODES = [["inline", "Bahsedildiği yerde"], ["section", "Bölüm sonunda"], ["off", "Okunmasın"]];
+const asideModes = Object.assign({ fn: "inline", fig: "inline", tab: "inline", names: "full", cite: "off", ref: "off" },
+                                  store.get("asides", {}));
+// Scheduler state: last observed time, a deferred run of asides at a section end, an aside the user
+// jumped into on purpose (played even when it would be skipped), and whether the last seek was ours.
+let prevT = 0, deferred = null, allowed = null, ownSeek = false, userSeek = false;
+
+function fmt(t) {
+  if (!isFinite(t)) return "0:00";
+  t = Math.max(0, Math.floor(t));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+function setRate(r) {
+  rate = Math.min(2.5, Math.max(0.5, Math.round(r * 20) / 20));
+  audio.playbackRate = rate;
+  audio.preservesPitch = true;
+  $("speed").value = rate;
+  $("speedVal").textContent = rate.toFixed(2) + "×";
+  if (sourceKey) store.set("speed:" + sourceKey, rate);
+}
+
+async function init() {
+  setRate(rate);
+  fetch(new URL("media.json", REVISED),{method:"HEAD"}).then(r=>{
+    if(r.ok)$("libraryLink").hidden=false;
+  }).catch(()=>{});
+  if (!params.has("original")) editions = await getData("library.json", REVISED) || {};
+  if (!params.has("original")) guides = await getData("listening.json", REVISED) || {};
+  if (!params.has("original")) {
+    topicIndex=await getData("topics.json", REVISED)||{};
+    bookIndex=await getData("whole.json", REVISED);
+  }
+  chapters = (await getData("index.json"))?.chapters || [];
+  if (!params.has("original")) {
+    const revised = (await getData("index.json", REVISED))?.chapters || [];
+    for (const c of revised) if (!chapters.some(item => item.id === c.id)) chapters.push(c);
+    for (const c of (await getData("chapters.json", REVISED)) || []) {
+      if (editions[c.id]?.text && !chapters.some(item => item.id === c.id))
+        chapters.push({id:c.id, title:c.label, group:"Thinking, Fast and Slow", textOnly:!editions[c.id].book});
+    }
+  }
+  const papersIndex = await getData("papers.json") || [];
+  if (!params.has("original")) for (const p of await getData("papers.json", REVISED) || []) {
+    if (!papersIndex.some(item=>item.id===p.id)) papersIndex.push(p);
+  }
+  for (const p of papersIndex) {
+    if (editions[p.id]?.text && !chapters.some(c => c.id === p.id))
+      chapters.push({id:p.id, title:p.label, group:PAPER_GROUP, textOnly:!editions[p.id].book});
+  }
+  if (!chapters.length) { $("empty").textContent = "Henüz üretilmiş bölüm yok."; return; }
+  // Sources in index order; papers listed in papers.json but not built yet are shown disabled.
+  const byKey = new Map();
+  for (const c of chapters) {
+    const k = sourceOf(c);
+    if (!byKey.has(k)) byKey.set(k, { key: k, title: isPaper(c) ? c.title : (c.group || "Kitap"),
+                                      paper: isPaper(c), entries: [] });
+    byKey.get(k).entries.push(c);
+  }
+  sources = [...byKey.values()];
+  const pending = papersIndex.filter(p => !chapters.some(c => c.id === p.id));
+  const books = sources.filter(x => !x.paper), papers = sources.filter(x => x.paper);
+  const bg = Object.assign(document.createElement("optgroup"), { label: BOOK_LABEL });
+  for (const x of books) bg.appendChild(Object.assign(document.createElement("option"), { value: x.key, textContent: x.title }));
+  if (books.length) $("source").appendChild(bg);
+  if (papers.length || pending.length) {
+    const g = Object.assign(document.createElement("optgroup"), { label: PAPER_GROUP });
+    const all = [...papers.map(x => ({ id: x.entries[0].id, label: x.title, key: x.key })),
+                 ...pending.map(p => ({ id: p.id, label: p.label + "  (hazırlanıyor)", pending: true }))];
+    const order = (id) => { const m = /^p(\d+)/.exec(id); return m ? +m[1] : 999; };
+    all.sort((a, b) => order(a.id) - order(b.id));
+    for (const p of all) {
+      g.appendChild(Object.assign(document.createElement("option"),
+        { value: p.key || "", textContent: p.label, disabled: !!p.pending }));
+    }
+    $("source").appendChild(g);
+  }
+  const requested = chapters.find(c => c.id === params.get("id"));
+  const last = requested ? store.get("pos:" + sourceOf(requested), null) : store.get("pos", null);
+  if (requested && last?.chapter !== requested.id) return loadChapter(requested.id);
+  const ok = last && chapters.some(c => c.id === last.chapter);
+  await loadChapter(ok ? last.chapter : chapters[0].id, ok ? last.time : 0, false);
+}
+
+async function loadChapter(id, time = 0, autoplay = false) {
+  const ticket = ++generation;
+  const c = chapters.find(x => x.id === id);
+  if (!c) return;
+  savePos();
+  audio.pause();
+  const base = editions[id]?.book || c.textOnly ? REVISED : ROOT;
+  const [data, notes, fullText, reading] = await Promise.all([
+    getData(id + (c.textOnly ? "/extract.json" : "/book.json"), base),
+    Summary.fetch(id),
+    c.textOnly ? null : getData(id + "/extract.json", editions[id]?.text ? REVISED : base),
+    editions[id]?.topicText ? getData(id + "/topic-text.json", REVISED) : null
+  ]);
+  if (ticket !== generation) return;
+  if (!data?.pages?.length) {
+    $("source").value = sourceKey;
+    $("empty").textContent = "Bu kaynağın sayfaları yüklenemedi.";
+    $("empty").hidden = false;
+    return;
+  }
+  topicText = reading?.id===id && reading.source===notes?.coverage?.input ? reading : null;
+  if (topicText && topicIndex[id]?.fingerprint!==topicText.fingerprint) delete topicIndex[id];
+  const resumeSummary = Summary.reset(id, notes);
+  BASE = base;
+  chapterId = id;
+  $("listenLink").hidden = !guides[id];
+  $("scopeLink").hidden = !inBook(id) && !topicIndex[id];
+  $("scopeLink").textContent = inBook(id)?"Kitabın tüm özeti":"Kapsamlı özet";
+  $("scopeLink").href = inBook(id)?"listen.html?id=whole":"listen.html?id="+encodeURIComponent(id)+"&edition=topics";
+  $("listenLink").href = "listen.html?id=" + encodeURIComponent(id);
+  book = data;
+  transcript = fullText || data;
+  sourceKey = sourceOf(c);
+  $("source").value = sourceKey;
+  setRate(store.get("speed:" + sourceKey, store.get("speed", 1)));
+  buildToc();
+  all = [];
+  if (book.audio) book.pages.forEach((pg, p) => pg.words.forEach((w, k) => all.push({ w, page: p, k })));
+  all.sort((a, b) => a.w.s - b.w.s);
+  prevT = time; deferred = null; allowed = null; userSeek = ownSeek = false;
+  $("asideNow").hidden = true;
+  shownAside = null;
+  $("asideOpts").hidden = !book.asides?.length;
+  $("empty").hidden = true;
+  $("transport").hidden = !book.audio;
+  $("silent").hidden = !!book.audio;
+  $("view").querySelector('[value=audio]').disabled = !book.audio;
+  $("view").value = store.get("view", "pdf");
+  if (!book.audio && $("view").value === "audio") $("view").value = "pdf";
+  pageIdx = -1; cur = -1;
+  const src = params.get("src");
+  const sourcePart = src !== null && /^\d+$/.test(src) ? notes?.paras?.[Number(src)]?.[0] : null;
+  if (sourcePart && book.audio) time = Summary.start(Number(src),sourcePart.page) ?? time;
+  audio.onloadedmetadata = null;
+  audio.removeAttribute("src");
+  audio.load();
+  const last = store.get("pos:" + sourceKey, {});
+  showPage(book.audio ? pageOfTime(time) : last.chapter === id ? Math.min(book.pages.length-1, Math.max(0,last.page || 0)) : 0);
+  updateView();
+  if (resumeSummary && notes?.audio && !sourcePart && params.get("full")!=="1") Summary.enter(null, autoplay, time);
+  else if (book.audio) setTrack(book, BASE, time, autoplay);
+  else savePos();
+  if (params.has("id")) {
+    const url = new URL(location.href);
+    url.searchParams.set("id",id);
+    params.delete("src");
+    url.searchParams.delete("src");
+    params.delete("full");
+    url.searchParams.delete("full");
+    if (sourcePart) inspectPart(sourcePart);
+    if (params.has("notes") && notes) {
+      const mode=params.get("notes");
+      params.delete("notes");
+      url.searchParams.delete("notes");
+      openNotes();
+      if (["short","detail","audit"].includes(mode) || (mode==="topics" && topicText)) renderNotes(mode);
+    }
+    history.replaceState(null, "", url);
+  }
+}
+
+
+// Contents of the current source: chapters (book) or section headings (paper).
+function buildToc() {
+  const src = sources.find(x => x.key === sourceKey), sel = $("toc");
+  sel.textContent = ""; tocSec = -1;
+  if (!src) return;
+  if (!src.paper) {
+    for (const c of src.entries) sel.appendChild(Object.assign(document.createElement("option"), { value: "c:" + c.id, textContent: c.title }));
+    sel.value = "c:" + chapterId;
+    return;
+  }
+  const secs = (book && book.sections) || [];
+  if (!secs.length) sel.appendChild(Object.assign(document.createElement("option"), { value: "s:0", textContent: "Baştan" }));
+  secs.forEach((x, i) => {
+    const pad = "\u2003".repeat(Math.max(0, (x.level || 1) - 1));
+    sel.appendChild(Object.assign(document.createElement("option"), { value: "s:" + i, textContent: pad + x.title }));
+  });
+}
+
+// Keep the contents menu on the heading being read (papers).
+function syncToc() {
+  const secs = book && book.sections;
+  if (!secs || !secs.length || document.activeElement === $("toc")) return;
+  let i = -1;
+  for (let k = 0; k < secs.length && secs[k].s <= audio.currentTime + 0.05; k++) i = k;
+  if (i !== tocSec) { tocSec = i; $("toc").value = "s:" + Math.max(0, i); }
+}
+
+function showPage(p) {
+  if (p === pageIdx || !book || p < 0 || p >= book.pages.length) return;
+  pageIdx = p;
+  const pg = book.pages[p];
+  $("pageWrap").style.setProperty("--pw", Math.round(pg.width * 0.6) + "px");
+  img.src = new URL(chapterId + "/" + pg.image, BASE);
+  buildOverlay(pg);
+  renderText(pg,transcript.pages[p] || pg);
+  $("prevPage").disabled = p === 0;
+  $("nextPage").disabled = p === book.pages.length - 1;
+  $("pageInfo").textContent = `Sayfa ${p + 1} / ${book.pages.length}`;
+  if ($("followToggle").checked) window.scrollTo({ top: 0 });
+}
+
+function buildOverlay(pg) {
+  overlay.textContent = "";
+  wordEls = []; lineEls = [];
+  // One faint band per text line (union of its word boxes), for eye guidance.
+  const lines = new Map();
+  for (const w of pg.words) {
+    const b = lines.get(w.line) || { x0: 1, y0: 1, x1: 0, y1: 0 };
+    b.x0 = Math.min(b.x0, w.x0); b.y0 = Math.min(b.y0, w.y0);
+    b.x1 = Math.max(b.x1, w.x1); b.y1 = Math.max(b.y1, w.y1);
+    lines.set(w.line, b);
+  }
+  const lineDivs = new Map();
+  for (const [ln, b] of lines) {
+    const d = document.createElement("div");
+    d.className = "lineHL"; d.hidden = true;
+    place(d, b.x0 - 0.01, b.y0, b.x1 + 0.01, b.y1);
+    overlay.appendChild(d); lineDivs.set(ln, d);
+  }
+  pg.words.forEach((w) => {
+    const d = document.createElement("div");
+    d.className = "w"; d.title = w.t;
+    place(d, w.x0 - 0.003, w.y0, w.x1 + 0.003, w.y1);
+    if (book.audio) d.addEventListener("click", () => readFrom(w));
+    overlay.appendChild(d); wordEls.push(d); lineEls.push(lineDivs.get(w.line));
+  });
+}
+
+function place(el, x0, y0, x1, y1) {
+  el.style.left = x0 * 100 + "%"; el.style.top = y0 * 100 + "%";
+  el.style.width = (x1 - x0) * 100 + "%"; el.style.height = (y1 - y0) * 100 + "%";
+}
+
+// Index in `all` of the last word whose start <= t (binary search).
+function wordAt(t) {
+  let lo = 0, hi = all.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (all[m].w.s <= t) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+function pageOfTime(t) { const i = wordAt(t); return i < 0 ? 0 : all[i].page; }
+
+function highlight(i) {
+  if (i === cur) return;
+  if (cur >= 0 && all[cur] && all[cur].page === pageIdx) {
+    wordEls[all[cur].k]?.classList.remove("cur");
+    const l = lineEls[all[cur].k]; if (l) l.hidden = true;
+  }
+  $("textView").querySelector(".cur")?.classList.remove("cur");
+  cur = i;
+  if (i < 0) return;
+  if ($("followToggle").checked || $("view").value==="audio") showPage(all[i].page);
+  if (all[i].page !== pageIdx || $("view").value === "audio") return;
+  const el = $("view").value === "text" ? textWords[all[i].k] : wordEls[all[i].k];
+  if (!el) return;
+  el.classList.add("cur");
+  if ($("lineToggle").checked && lineEls[all[i].k]) lineEls[all[i].k].hidden = false;
+  if ($("followToggle").checked) {
+    const r = el.getBoundingClientRect();
+    const edge = document.querySelector("header").offsetHeight;
+      if (r.top < edge || r.bottom > window.innerHeight - $("transport").offsetHeight - 16) {
+      window.scrollBy({ top: r.top - Math.max(edge+15, window.innerHeight * 0.35), behavior: "smooth" });
+    }
+  }
+}
+
+function tick() {
+  if (book?.audio && all.length && !Summary.active) {
+    scheduleAsides();
+    showAside();
+    highlight(wordAt(audio.currentTime));
+    syncToc();
+    const d = audio.duration || book.duration;
+    $("tCur").textContent = fmt(audio.currentTime / rate) ;
+    $("tDur").textContent = fmt(d / rate);
+    if (!seeking) $("seek").value = d ? (audio.currentTime / d) * 1000 : 0;
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------- asides
+// Names: "full" reads everything; "given" skips each surname ("sur" spans); "first" skips everyone
+// after the first person of a list ("auth" spans).
+const modeOf = (a) =>
+  a.type === "auth" ? (asideModes.names === "first" ? "off" : "inline") :
+  a.type === "sur" ? (asideModes.names === "given" ? "off" : "inline") :
+  asideModes[a.type] || "inline";
+function jumpTo(t, keepPrev = false) {
+  ownSeek = true;
+  audio.currentTime = t;
+  if (!keepPrev) prevT = t;
+}
+// Called every frame and on every timeupdate (frames can be throttled or stop in a hidden or covered tab).
+function scheduleAsides() {
+  const list = book && book.asides;
+  const t = audio.currentTime;
+  if (!list || !list.length) { prevT = t; return; }
+  const dur = audio.duration || book.duration;
+  const secEnd = (a) => Math.min(a.sec, dur - 0.35);
+  const seeked = userSeek; userSeek = false;
+  if (deferred) {                                   // playing the asides of a section that just ended
+    const q = deferred.queue[0];
+    if (seeked) deferred = null;                    // the listener went somewhere else
+    else {
+      if (t >= q.e - 0.02 || t < q.s - 0.5) {
+        deferred.queue.shift();
+        if (deferred.queue.length) jumpTo(deferred.queue[0].s);
+        else { const back = deferred.back; deferred = null; jumpTo(back); }
+      }
+      return;
+    }
+  }
+  if (seeked) {                                     // a jump into an aside: let it play
+    allowed = list.find(a => a.s <= t + 0.05 && t < a.e) || null;
+    prevT = t;
+    return;
+  }
+  if (allowed && !(allowed.s <= t + 0.05 && t < allowed.e)) allowed = null;
+  // A section end was just passed: play its deferred asides, then come back.
+  if (t > prevT) {
+    const due = list.filter(a => modeOf(a) === "section" && prevT < secEnd(a) && secEnd(a) <= t);
+    if (due.length) {
+      deferred = { queue: due, back: secEnd(due[0]) };
+      jumpTo(due[0].s);
+      return;
+    }
+  }
+  // Skip asides that are not read where they are recorded.
+  let target = t, a;
+  while ((a = list.find(x => x !== allowed && modeOf(x) !== "inline" && x.s <= target + 0.02 && target < x.e - 0.02)))
+    target = a.e;
+  if (target !== t) { jumpTo(target, true); return; }   // prevT stays: a section end inside is still noticed
+  prevT = t;
+}
+audio.addEventListener("seeking", () => { if (ownSeek) ownSeek = false; else userSeek = true; });
+
+// While a footnote or caption is being read: say so, and offer to skip just that one.
+const ASIDE_NAME = { fn: "Dipnot", fig: "Şekil", tab: "Tablo" };
+let shownAside = null;
+function currentAside() {
+  const t = audio.currentTime;
+  return (book && book.asides || []).find(a => a.type !== "sur" && a.type !== "cite" && a.s <= t + 0.02 && t < a.e - 0.02) || null;
+}
+function showAside() {
+  const a = currentAside();
+  if (a === shownAside) return;
+  shownAside = a;
+  $("asideNow").hidden = !a;
+  if (!a) return;
+  const num = (a.label || "").match(/\d+[a-z]?$/);
+  $("asideLabel").textContent = a.type === "fn" ? "Dipnot okunuyor" : a.type === "auth" ? "İsim listesi okunuyor" :
+    a.type === "ref" ? "Kaynakça okunuyor" :
+    `${ASIDE_NAME[a.type]}${num ? " " + num[0] : ""} açıklaması okunuyor`;
+  if (deferred) $("asideLabel").textContent += " (bölüm sonu)";
+}
+function skipAside() {
+  const a = currentAside();
+  if (!a) return;
+  if (deferred) {                                   // the deferred run: on to the next one, or back
+    deferred.queue.shift();
+    if (deferred.queue.length) jumpTo(deferred.queue[0].s);
+    else { const back = deferred.back; deferred = null; jumpTo(back); }
+  } else {
+    allowed = null;
+    jumpTo(a.e, true);
+  }
+}
+$("asideSkip").addEventListener("click", (e) => { skipAside(); e.currentTarget.blur(); });
+
+function play() { if (audio.hasAttribute("src")) audio.play().catch(() => {}); }
+function toggle() { audio.paused ? play() : audio.pause(); }
+
+function sentenceJump(dir) {
+  if (!all.length) return;
+  const i = Math.max(0, wordAt(audio.currentTime));
+  const s = all[i].w.sent;
+  if (dir < 0) {
+    const first = all.findIndex(x => x.w.sent === s);
+    const target = audio.currentTime - all[first].w.s < 1.0 ? s - 1 : s;
+    const j = all.findIndex(x => x.w.sent === target);
+    audio.currentTime = j >= 0 ? all[j].w.s : 0;
+  } else {
+    const j = all.findIndex(x => x.w.sent > s);
+    if (j >= 0) audio.currentTime = all[j].w.s;
+  }
+}
+
+function gotoPage(p) {
+  if (!book || p < 0 || p >= book.pages.length) return;
+  if (!$("followToggle").checked || !book.audio) { showPage(p); window.scrollTo(0,0); savePos(); return; }
+  const j = all.findIndex(x => x.page === p);
+  if (j >= 0) audio.currentTime = all[j].w.s;
+  else showPage(p);
+}
+
+function savePos() {
+  if (!chapterId || !book || (book.audio && !audio.readyState)) return;
+  const p = { chapter: chapterId, time: audio.currentTime || 0, page:pageIdx };
+  store.set("pos", p);
+  if (sourceKey) store.set("pos:" + sourceKey, p);       // each source remembers its own place
+}
+
+audio.addEventListener("play", () => { $("play").textContent = "❚❚ Duraklat"; });
+audio.addEventListener("pause", () => { $("play").textContent = "▶ Oynat"; savePos(); });
+audio.addEventListener("timeupdate", () => { if (book) scheduleAsides(); const n = Date.now(); if (n - lastSave > 3000) { lastSave = n; savePos(); } });
+audio.addEventListener("ended", async () => {
+  if (practiceAtEnd()) return;
+  const ci = chapters.findIndex(c => c.id === chapterId);
+  const nxt = chapters[ci + 1];
+  if (ci >= 0 && nxt && !nxt.textOnly && (nxt.group || "") === (chapters[ci].group || "")) await loadChapter(nxt.id, 0, true);
+});
+
+$("seek").addEventListener("input", () => { seeking = true; });
+$("seek").addEventListener("change", () => {
+  seeking = false;
+  const d = audio.duration || book.duration;
+  if (d) audio.currentTime = ($("seek").value / 1000) * d;
+});
+$("play").addEventListener("click", toggle);
+$("prevSent").addEventListener("click", () => sentenceJump(-1));
+$("nextSent").addEventListener("click", () => sentenceJump(1));
+$("prevPage").addEventListener("click", () => gotoPage(pageIdx - 1));
+$("nextPage").addEventListener("click", () => gotoPage(pageIdx + 1));
+$("speed").addEventListener("input", (e) => setRate(parseFloat(e.target.value)));
+$("source").addEventListener("change", (e) => {
+  const src = sources.find(x => x.key === e.target.value);
+  if (!src) return;
+  // Reopen where this source was left, else at its start.
+  const ids = src.entries.map(c => c.id), last = store.get("pos:" + src.key, null);
+  const id = last && ids.includes(last.chapter) ? last.chapter : ids[0];
+  loadChapter(id, last && last.chapter === id ? last.time : 0, !audio.paused);
+});
+$("toc").addEventListener("change", (e) => {
+  const v = e.target.value;
+  if (v.startsWith("c:")) loadChapter(v.slice(2), 0, !audio.paused);
+  else {
+    const x = (book.sections || [])[+v.slice(2)];
+    if (!book.audio) { gotoPage(x?.page ?? 0); return; }
+    audio.currentTime = x ? x.s + 0.001 : 0;
+    tocSec = -2;
+    e.target.blur();
+  }
+});
+$("lineToggle").addEventListener("change", updateHighlight);
+function updateHighlight() { if (book) updateView(); }
+// Names in author lists and acknowledgments: full names, given names only, or only the first person.
+const NAME_MODES = [["full", "Tam ad"], ["given", "Yalnızca ilk ad"], ["first", "Yalnızca ilk kişi"]];
+// Citations (read after their sentence: "See Wei et al., 2022.") and the reference list: on or off.
+const ON_OFF = [["inline", "Okunsun"], ["off", "Okunmasın"]];
+for (const type of ["fn", "fig", "tab", "names", "cite", "ref"]) {
+  const sel = $("opt-" + type);
+  const modes = type === "names" ? NAME_MODES : type === "cite" || type === "ref" ? ON_OFF : ASIDE_MODES;
+  for (const [v, label] of modes) sel.appendChild(Object.assign(document.createElement("option"), { value: v, textContent: label }));
+  sel.value = asideModes[type];
+  sel.addEventListener("change", () => {
+    asideModes[type] = sel.value; store.set("asides", asideModes);
+    allowed = null; sel.blur();
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if ($("sheet").open || e.target.matches("select,input") || (e.target.matches("button") && e.key === " ")) return;
+  const k = e.key;
+  if (k === " ") { e.preventDefault(); toggle(); }
+  else if (k === "ArrowLeft") { e.preventDefault(); sentenceJump(-1); }
+  else if (k === "ArrowRight") { e.preventDefault(); sentenceJump(1); }
+  else if (k === "+" || k === "=") setRate(rate + 0.05);
+  else if (k === "-" || k === "_") setRate(rate - 0.05);
+  else if (k === "PageDown") { e.preventDefault(); gotoPage(pageIdx + 1); }
+  else if (k === "PageUp") { e.preventDefault(); gotoPage(pageIdx - 1); }
+  else if (k === "s" || k === "S") skipAside();
+});
+
+</script>
+<script src="study.js"></script>
+<script src="practice.js"></script>
+<script src="summary.js"></script>
+<script>requestAnimationFrame(tick); init();</script>
+</body>
+</html>
