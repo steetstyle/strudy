@@ -7,7 +7,7 @@ import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { duration } from "../src/format";
 import { postJson, useJson, useServer } from "../src/server";
-import { PageTabs } from "../src/tabs";
+import { BottomTabs, PageTabs } from "../src/tabs";
 import { AppBar, Notice, Wrap } from "../src/ui";
 import { AddPdf } from "../src/upload";
 
@@ -203,6 +203,7 @@ export default function SourcesScreen() {
           )}
         </Wrap>
       </ScrollView>
+      <BottomTabs current="sources" />
     </View>
   );
 }

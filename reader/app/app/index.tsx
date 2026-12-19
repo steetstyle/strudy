@@ -13,7 +13,7 @@ import { FlatList, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { entry, menu, type Choice, type Entry, type Library, type Media } from "../src/actions";
 import { ServerPicker } from "../src/connect";
-import { PageTabs } from "../src/tabs";
+import { BottomTabs, PageTabs, useNarrow } from "../src/tabs";
 import { duration, fold, parts } from "../src/format";
 import { media, useJson, useServer } from "../src/server";
 import * as store from "../src/store";
@@ -60,13 +60,15 @@ function Editions({ item, open, explain }: { item: Entry; open: (a: Choice) => v
 
 function MiniPlayer({ clip, close }: { clip: { name: string; src: string }; close: () => void }) {
   const inset = useSafeAreaInsets();
+  // Dar ekranda altında sekme çubuğu var; güvenli alan boşluğunu o bırakır.
+  const narrow = useNarrow();
   const player = useAudioPlayer(media(clip.src), { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
   React.useEffect(() => {
     player.play();
   }, [player]);
   return (
-    <View role="region" aria-label="Ses oynatıcı" className="border-t border-line bg-surface-1 px-4 pt-2" style={{ paddingBottom: inset.bottom + 8 }}>
+    <View role="region" aria-label="Ses oynatıcı" className="border-t border-line bg-surface-1 px-4 pt-2" style={{ paddingBottom: (narrow ? 0 : inset.bottom) + 8 }}>
       <View className="mx-auto w-full max-w-5xl flex-row items-center gap-3">
         <Button size="icon" aria-label={status.playing ? "Duraklat" : "Oynat"} onPress={() => (status.playing ? player.pause() : player.play())}>
           <Icon as={status.playing ? Pause : Play} />
@@ -270,6 +272,7 @@ export default function LibraryScreen() {
         <ServerPicker onDone={() => showServer(false)} />
       </Sheet>
       {clip && <MiniPlayer key={clip.src} clip={clip} close={() => play(undefined)} />}
+      <BottomTabs current={tab} />
     </View>
   );
 }
