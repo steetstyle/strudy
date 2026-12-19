@@ -12,7 +12,6 @@ venv/
 
 # Node / arayüz
 node_modules/
-reader/ui/.kit/
 
 # Medya ve model dosyaları (yerelde üretilir)
 *.wav

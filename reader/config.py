@@ -57,7 +57,6 @@ class Settings:
     access_token: str = ''
     allowed_origins: tuple[str, ...] = ()
     cookie_secure: bool = False
-    legacy_player: bool = True
     trust_proxy: bool = False
     extra: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
@@ -112,6 +111,5 @@ def load(environ: dict[str, str] | None = None, env_file: Path | None = None) ->
         access_token=token,
         allowed_origins=origins,
         cookie_secure=_flag(env.get('STRUDY_COOKIE_SECURE'), published),
-        legacy_player=_flag(env.get('STRUDY_LEGACY_PLAYER'), not published),
         trust_proxy=_flag(env.get('STRUDY_TRUST_PROXY'), False),
     )

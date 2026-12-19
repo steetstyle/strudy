@@ -43,7 +43,7 @@ execFileSync(process.execPath, ['bin/kit-theme.mjs', 'add', 'strudy', '--accent'
 const file = join(tools, 'tokens/kit.tokens.json')
 const tokens = JSON.parse(readFileSync(file, 'utf8'))
 const brand = tokens.themes.strudy
-// Eski web arayüzüyle (reader/ui/sync-kit.mjs) aynı renk düzeltmeleri.
+// Strudy temasının renk düzeltmeleri.
 brand.overrides = {
   light: {'surface-2': '#f8f9f6', 'surface-3': '#f1f3ed', 'neutral-subtle': '#eef2ec', 'selected': '#e2f1e8',
     'on-surface': '#172c25', 'on-surface-subtle': '#52645c', 'on-surface-subtlest': '#55675e',

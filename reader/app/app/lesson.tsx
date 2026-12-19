@@ -1,4 +1,4 @@
-// Makaleyi görsel anlatımla izle (reader/ui/src/studio.tsx, Screening): bölüm rehberi, sahne adımları, kesitler,
+// Makaleyi görsel anlatımla izle: bölüm rehberi, sahne adımları, kesitler,
 // denetim paneli, hareket incelemesi ve bölüm alıştırması.
 import { A2uiSurface } from "@kit/a2ui/native";
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Progress, Spinner, Text } from "@kit/ui-native";

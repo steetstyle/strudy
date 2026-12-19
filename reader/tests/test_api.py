@@ -85,12 +85,11 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(s.allowed_origins, ('http://a.test', 'http://b.test'))
             self.assertEqual(s.host, '0.0.0.0')
             self.assertTrue(s.cookie_secure)
-            self.assertFalse(s.legacy_player)
             self.assertFalse(s.generation)
 
     def test_local_defaults_stay_on_loopback(self):
         s = config.load({}, Path('missing.env'))
-        self.assertEqual((s.mode, s.host, s.generation, s.legacy_player), ('local', '127.0.0.1', True, True))
+        self.assertEqual((s.mode, s.host, s.generation), ('local', '127.0.0.1', True))
 
     def test_rejects_unsafe_values(self):
         for env in ({'STRUDY_MODE': 'cloud'}, {'STRUDY_ACCESS_TOKEN': 'short'}, {'STRUDY_PORT': '0'},
@@ -109,7 +108,7 @@ class ApiTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def settings(self, **kw):
-        base = dict(mode='published', host='127.0.0.1', port=0, output=self.root, legacy_player=False,
+        base = dict(mode='published', host='127.0.0.1', port=0, output=self.root,
                     allowed_origins=('http://app.test',))
         return config.Settings(**{**base, **kw})
 
@@ -157,7 +156,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(json.loads(srv.call('/api/v1/records/p01_demo?edition=listen')[2])['base'], '/output/updated/p01_demo/')
             self.assertEqual(srv.call('/api/v1/records/nope')[0], 404)
             self.assertEqual(srv.call('/api/v1/records/..%2F..?edition=listen')[0], 404)
-            self.assertEqual(srv.call('/reader/player/library.html')[0], 404)
+            self.assertEqual(srv.call('/reader/player/theme.js')[0], 404)
             status, headers, _ = srv.call('/api/v1/library', method='OPTIONS', headers={'Origin': 'http://app.test'})
             self.assertEqual(status, 204)
             self.assertIn('Authorization', headers['Access-Control-Allow-Headers'])
@@ -208,13 +207,39 @@ class ApiTests(unittest.TestCase):
         finally:
             srv.close()
 
-    def test_local_mode_keeps_the_legacy_player(self):
-        srv = Server(self.settings(mode='local', legacy_player=True))
+    def test_old_player_links_open_the_app(self):
+        route = serve.legacy_route
+        self.assertEqual(route('library.html', ''), '/')
+        self.assertEqual(route('listen.html', 'id=p03&t=134.39&edition=deep'), '/listen?id=p03&t=134.39&edition=deep')
+        self.assertEqual(route('', 'id=p05&local=1&notes=detail'), '/read?id=p05&local=1&notes=detail')
+        self.assertEqual(route('index.html', 'original=1&id=p03'), '/read?original=1&id=p03')
+        self.assertEqual(route('studio.html', 'id=p03&edition=topics&lesson=1&review=1'), '/lesson?id=p03&review=1')
+        self.assertEqual(route('studio.html', 'id=p03&edition=topics'), '/studio?id=p03&edition=topics')
+        self.assertEqual(route('replay.html', ''), '/review')
+        self.assertIsNone(route('listen.js', ''))
+        srv = Server(self.settings(mode='local'))
         try:
-            self.assertEqual(srv.call('/reader/player/library.html')[0], 200)
+            req = urllib.request.Request(srv.base + '/reader/player/listen.html?id=p01_demo')
+            opener = urllib.request.build_opener(type('NoRedirect', (urllib.request.HTTPRedirectHandler,), {'redirect_request': lambda *a: None}))
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                opener.open(req)
+            self.assertEqual((ctx.exception.code, ctx.exception.headers['Location']), (301, '/listen?id=p01_demo'))
             self.assertTrue(json.loads(srv.call('/api/v1/health')[2])['generation'])
         finally:
             srv.close()
+
+    def test_reading_offers_edited_automatic_and_earlier_versions(self):
+        write = lambda p, d: (p.parent.mkdir(parents=True, exist_ok=True), p.write_text(json.dumps(d), encoding='utf-8'))
+        write(self.root / 'updated' / 'p01_demo' / 'summary.local.json', {'title': 'oto'})
+        write(self.root / 'p01_demo' / 'summary.json', {'title': 'eski'})
+        s = self.settings()
+        self.assertEqual(api.reading(s, 'p01_demo')['summary']['title'], 'oto')
+        r = api.reading(s, 'p01_demo', 'edited')
+        self.assertEqual((r['variant'], r['variants'], r['hasOriginal']), ('edited', ['local', 'edited'], True))
+        o = api.reading(s, 'p01_demo', original=True)
+        self.assertEqual((o['original'], o['summary']['title'], o['summaryBase']), (True, 'eski', '/output/p01_demo/'))
+        with self.assertRaises(ValueError):
+            api.reading(s, 'p01_demo', 'nope')
 
     def upload(self, srv, body, name, query='', **headers):
         req = urllib.request.Request(srv.base + '/api/v1/sources' + query, data=body, method='POST', headers={

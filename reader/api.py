@@ -320,7 +320,7 @@ def library(s: Settings) -> dict:
 
 
 def _join(s: Settings, whole: dict) -> dict:
-    """reader/player/collection.js ile aynı birleştirme: bölüm zamanları kitap zaman çizelgesine taşınır."""
+    """Kitap birleştirmesi: bölüm zamanları kitabın tek zaman çizelgesine taşınır."""
     groups, contexts, links, end = [], {}, [], 0.0
     for chapter in whole['chapters']:
         p = _read(s.updated / doc_id(chapter['id']) / 'topics.json')
@@ -361,8 +361,14 @@ def record(s: Settings, doc: str, edition: str = 'listen') -> dict:
     return {**data, 'base': f'/output/updated/{doc}/'}
 
 
-def _first(s: Settings, doc: str, *names: str) -> tuple[dict | None, str | None]:
-    for folder, prefix in ((s.updated / doc, f'/output/updated/{doc}/'), (s.output / doc, f'/output/{doc}/')):
+def _folders(s: Settings, doc: str, original: bool = False):
+    revised = (s.updated / doc, f'/output/updated/{doc}/')
+    first = (s.output / doc, f'/output/{doc}/')
+    return (first,) if original else (revised, first)
+
+
+def _first(s: Settings, doc: str, *names: str, original: bool = False) -> tuple[dict | None, str | None]:
+    for folder, prefix in _folders(s, doc, original):
         for name in names:
             data = _optional(folder / name)
             if data is not None:
@@ -370,17 +376,30 @@ def _first(s: Settings, doc: str, *names: str) -> tuple[dict | None, str | None]
     return None, None
 
 
-def reading(s: Settings, doc: str) -> dict:
-    """Okuma ekranı: sayfa görüntüleri ve kelime kutuları (book), özet (summary) ve kapsamlı özet metni."""
+SUMMARIES = {'local': 'summary.local.json', 'edited': 'summary.json'}
+
+
+def reading(s: Settings, doc: str, summary: str = 'auto', original: bool = False) -> dict:
+    """Okuma ekranı: sayfa görüntüleri ve kelime kutuları (book), özet (summary) ve kapsamlı özet metni.
+
+    summary: auto (önce otomatik), local (otomatik) veya edited (düzenlenmiş). original: güncellemeden önceki
+    kayıtlar (yalnızca output/<kayıt>/, eski oynatıcıdaki ?original=1)."""
     doc = doc_id(doc)
-    book, book_base = _first(s, doc, 'book.json')
-    extract, _ = _first(s, doc, 'extract.json')
-    summary, summary_base = _first(s, doc, 'summary.local.json', 'summary.json')
-    topic_text = _optional(s.updated / doc / 'topic-text.json')
-    if book is None and extract is None and summary is None:
+    if summary not in ('auto', *SUMMARIES):
+        raise ValueError('summary')
+    book, book_base = _first(s, doc, 'book.json', original=original)
+    extract, _ = _first(s, doc, 'extract.json', original=original)
+    variants = [k for k, name in SUMMARIES.items() if _first(s, doc, name, original=original)[0] is not None]
+    chosen = summary if summary in variants else (variants[0] if variants else None)
+    text, summary_base = _first(s, doc, SUMMARIES[chosen], original=original) if chosen else (None, None)
+    topic_text = None if original else _optional(s.updated / doc / 'topic-text.json')
+    if book is None and extract is None and text is None:
         raise NotFound(doc)
+    previous = not original and (s.output / doc).is_dir() and (s.updated / doc).is_dir() and any(
+        (s.output / doc / n).is_file() for n in ('book.json', *SUMMARIES.values()))
     return {'id': doc, 'book': book, 'bookBase': book_base, 'extract': extract,
-            'summary': summary, 'summaryBase': summary_base, 'topicText': topic_text}
+            'summary': text, 'summaryBase': summary_base, 'topicText': topic_text,
+            'variant': chosen, 'variants': variants, 'original': original, 'hasOriginal': previous}
 
 
 def review(s: Settings) -> dict:

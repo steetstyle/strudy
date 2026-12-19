@@ -1,6 +1,6 @@
 # Strudy | Ses, okuma ve özet kalitesi
 
-> Bu rapor ilk ölçümlere aittir. Uygulanan değişiklikler ve yeniden çalıştırma adımları [okuyucu kılavuzunda](../README.md) yer alıyor. [Güncel oynatıcıyı aç](http://127.0.0.1:8765/reader/player/?id=p03_vaswani2017).
+> Bu rapor ilk ölçümlere aittir. Uygulanan değişiklikler ve yeniden çalıştırma adımları [okuyucu kılavuzunda](../README.md) yer alıyor. [Güncel oynatıcıyı aç](http://127.0.0.1:8765/read?id=p03_vaswani2017).
 
 13 Aralık 2026 · Yerel inceleme ve deney sonuçları
 
@@ -118,12 +118,12 @@ Paragraf numaraları `summary.json` içindeki sıfır tabanlı dizinlerdir. Mode
 1. **Kanıtı yazarken taşı.** [Bugünkü eşleştirme](../summarize.py#L187) özeti yazdıktan sonra benzer paragraflar arıyor. Önce bölüm bazında iddia, paragraf kimliği, kısa destekleyici ifade, sayfa ve varsa sayı/birim alanlarını çıkar. Okunacak cümleyi bundan üret. Destekleyici ifadenin ilgili kaynakta gerçekten yer aldığını kontrol et. [FActScore](https://aclanthology.org/2023.emnlp-main.741/) iddiaları küçük parçalara ayırmayı, [ALCE](https://aclanthology.org/2023.emnlp-main.398/) kaynak kalitesini ayrıca değerlendirmeyi destekliyor.
 2. **Sayının bağlamını denetle.** [Zhao ve arkadaşları](https://aclanthology.org/2020.findings-emnlp.203/) nicelikleri bağlamında doğrulamayı araştırıyor. Sayıyı kaynakta bulsan bile tablo, ana metin ve makale özetindeki karşılıklarını tara. Uyuşmazlığı ayrı kaydet. Doğrulanamayan sayıyı kesin dille okutma.
 3. **Kapsamı ve belirsizliği koru.** Amaç, yöntem, karşılaştırma, sonuç ve sınırlılıklar için ayrı kontrol yap. Kitapta ana fikir, örnek ve yazarın yorumu sırasını kullan. [Isch ve Jennings](https://aclanthology.org/2026.acl-long.746/) 100 makale ve altı modelde nedensellik ve kesinlik gibi anlatım kaymalarını inceledi. [LongSciVerify](https://aclanthology.org/2024.lrec-main.941/) ve [uzun belge metrikleri çalışması](https://aclanthology.org/2026.acl-long.1472/) uzun özetlerin insan etiketleriyle ayrıca sınanması için yol gösteriyor.
-4. **Kanıta geçişi netleştir.** Kod benzerlik eşiğini geçenleri paragraf numarasına göre sıralıyor. [Metinde dinle](../player/summary.js#L126) ilkini açıyor. [Vurgulama](../player/summary.js#L190) ilk sayfaya odaklanıyor. En güçlü başlangıç konumunu ayrı tut, diğer sayfalar için “Kaynak 1/3” geçişi ekle. Bağlantı belirsizse pasif veya uyarılı göster.
-5. **Eski zamanı ayıkla.** 93 paragrafın 91’inde saklanan yedek zaman ile güncel kutudan hesaplanan zaman arasında bir saniyeden fazla fark var. Ortanca 28,75 sn, en büyük 61,77 sn. Oynatıcı [önce güncel kelime kutularını arıyor](../player/summary.js#L134) ve 93’ünde de hesaplanabilir bir zaman buldum. Bu, 91 yanlış atlama gözlendiği anlamına gelmiyor. Yedek zamanın yanına `book.fp` koy ve eşleşmiyorsa yedeği kullanma. Metin özeti hazırken ses bekleniyorsa [mevcut ses koşulunu](../player/summary.js#L53) kaldırıp yazılı özeti erişilebilir yap.
+4. **Kanıta geçişi netleştir.** Kod benzerlik eşiğini geçenleri paragraf numarasına göre sıralıyor. [Metinde dinle](../app/app/read.tsx) ilkini açıyor. [Vurgulama](../app/app/read.tsx) ilk sayfaya odaklanıyor. En güçlü başlangıç konumunu ayrı tut, diğer sayfalar için “Kaynak 1/3” geçişi ekle. Bağlantı belirsizse pasif veya uyarılı göster.
+5. **Eski zamanı ayıkla.** 93 paragrafın 91’inde saklanan yedek zaman ile güncel kutudan hesaplanan zaman arasında bir saniyeden fazla fark var. Ortanca 28,75 sn, en büyük 61,77 sn. Oynatıcı [önce güncel kelime kutularını arıyor](../app/app/read.tsx) ve 93’ünde de hesaplanabilir bir zaman buldum. Bu, 91 yanlış atlama gözlendiği anlamına gelmiyor. Yedek zamanın yanına `book.fp` koy ve eşleşmiyorsa yedeği kullanma. Metin özeti hazırken ses bekleniyorsa [mevcut ses koşulunu](../app/app/read.tsx) kaldırıp yazılı özeti erişilebilir yap.
 
 ## 4. Okuyarak ve dinleyerek öğrenme
 
-[Oynatıcı](../player/index.html#L303) kelime ve satır vurgusu, hız ayarı, cümle atlama, dipnot ve atıf seçimleri sunuyor. “Takip et” kapalıyken otomatik kaydırma duruyor, ancak okunan kelime sayfayı değiştirmeye devam ediyor. Görüntü tabanlı sayfanın yanında seçilebilir, yeniden satırlanabilir metin görünümü de yararlı olur.
+[Oynatıcı](../app/app/read.tsx) kelime ve satır vurgusu, hız ayarı, cümle atlama, dipnot ve atıf seçimleri sunuyor. “Takip et” kapalıyken otomatik kaydırma duruyor, ancak okunan kelime sayfayı değiştirmeye devam ediyor. Görüntü tabanlı sayfanın yanında seçilebilir, yeniden satırlanabilir metin görünümü de yararlı olur.
 
 | Araştırmadan çıkan sonuç | Strudy’de sınanacak özellik |
 |---|---|

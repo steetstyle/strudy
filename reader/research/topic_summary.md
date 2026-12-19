@@ -1,6 +1,6 @@
 # Kapsamlı kitap özeti
 
-15 Aralık 2026 · [Kitabı oku ve dinle](http://127.0.0.1:8766/reader/player/listen.html?id=whole) · [Sonuç bölümüne git](http://127.0.0.1:8766/reader/player/listen.html?id=whole&chapter=conclusions)
+15 Aralık 2026 · [Kitabı oku ve dinle](http://127.0.0.1:8766/listen?id=whole) · [Sonuç bölümüne git](http://127.0.0.1:8766/listen?id=whole&chapter=conclusions)
 
 ## Özet nerede bitiyor?
 
@@ -66,7 +66,7 @@ $env:STRUDY_OUTPUT = Join-Path (Get-Location) "output\updated"
 & $py reader/research/audio_evidence.py --all
 & $py reader/research/coverage_experiment.py
 & $py -m unittest discover -s reader/tests -q
-node --test reader/tests/collection.test.js
+cd reader/app; pnpm test
 ```
 
 Tam üretim komutu ve otomatik PDF izleyicisi kapsamlı metni ve sesini hazırlar. Yalnızca metin üreten komutlarda aynı seçim planı kullanılır. Ses dosyaları üretildikten sonra yazılı ve sesli sürümlerin kaynak adresleri yeniden karşılaştırılır.

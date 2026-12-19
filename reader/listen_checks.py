@@ -94,7 +94,7 @@ button{cursor:pointer;color:#fff;border-radius:6px;padding:9px 14px;background:#
 footer{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#f2f2f2}
 audio{width:min(850px,100%)}small{color:#576965;font-size:14px}
 </style>
-<a href="../../reader/player/library.html">← Kütüphane</a>
+<a href="/">← Kütüphane</a>
 <h1>Dinleme kontrolü</h1>
 <p>Ses tanıma ile metin arasındaki farklar özel adlardan, kısaltmalardan veya telaffuzdan kaynaklanabilir.
 Otomatik işaretler dinleyerek kontrol edilecek yerleri gösterir. Sayı ve birim taraması yalnızca yeni ses kayıtlarında bulunur.</p>

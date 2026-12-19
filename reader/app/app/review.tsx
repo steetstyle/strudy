@@ -1,4 +1,4 @@
-// Sahne incelemesi (reader/player/replay.html): tüm video derslerde yerel ölçümlerin özeti ve sahne listeleri.
+// Sahne incelemesi: tüm video derslerde yerel ölçümlerin özeti ve sahne listeleri.
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Progress, Spinner, Text } from "@kit/ui-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ChevronDown, Play } from "lucide-react-native";

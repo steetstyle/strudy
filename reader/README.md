@@ -44,16 +44,16 @@ lisansı yeniden dağıtıma izin vermez).
 ## Uygulama ve yayın
 
 Arayüz `reader/app` altındaki React Native uygulamasıdır (iOS, Android, web). Web derlemesi varsa
-`reader\serve.py` onu açar, eski oynatıcı `/reader/player/` altında kalır.
+`reader\serve.py` onu açar, eski `/reader/player/...` bağlantıları uygulamadaki karşılıklarına yönlendirilir.
 Kurulum: [app/README.md](app/README.md). Hazır çıktıları Docker ile bir sunucuda yayınlamak için: [DEPLOY.md](DEPLOY.md).
 
 ## Yerel otomatik üretim
 
-[Thinking, Fast and Slow kitabının özetini oku ve dinle](http://127.0.0.1:8766/reader/player/listen.html?id=whole) · [Kapsam deneyi ve yöntem](research/topic_summary.md)
+[Thinking, Fast and Slow kitabının özetini oku ve dinle](http://127.0.0.1:8766/listen?id=whole) · [Kapsam deneyi ve yöntem](research/topic_summary.md)
 
 **Kapsamlı özet** her alt bölümün ana fikrini, koşullarını ve sonuçlarını kontrol ederek uzar. **Özeti oku** bu görünümle açılır. Kısa ve geniş özetler ayrıca seçilebilir. Kitap kartı girişten sonuca kadar tek bir ses kaydı açar. **Bölüme git** ile başlık seçebilir, **En baştan** ile girişe dönebilirsin. Bölümlerin sonunda otomatik devam etmek için dinleme biçimini **Kesintisiz** olarak bırak. Ek okuma notları ve PDF bağlantıları metinde yer alır. Ekler ayrıca dinlenebilir.
 
-[Kütüphaneyi aç](http://127.0.0.1:8766/reader/player/library.html) · [Derin dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p09_huang2024&edition=deep) · [Araştırma ve deney sonuçları](research/local_production.md)
+[Kütüphaneyi aç](http://127.0.0.1:8766/) · [Derin dinlemeyi dene](http://127.0.0.1:8766/listen?id=p09_huang2024&edition=deep) · [Araştırma ve deney sonuçları](research/local_production.md)
 
 Kütüphanede **Yerel üretim açık** yazıyorsa İngilizce, metin katmanı olan PDF’yi proje kökündeki **sources** klasörüne kopyala. Görünmüyorsa **scripts\auto-produce.cmd** dosyasını çalıştır. Bu komut varsa açık sunucuyu kullanır, yoksa yalnızca bu bilgisayardan erişilen oynatıcıyı başlatır. Kütüphane sayfası açıkken kendini yeniler.
 
@@ -65,9 +65,9 @@ Makine açık kalmalı. **scripts\stop-production.cmd** açık işi bitirip izle
 
 ## Tüm kütüphaneyi üret
 
-[Akıcı dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017) · [Yeniden doğrulama ve dinleme ölçümleri](research/completion.md)
+[Akıcı dinlemeyi dene](http://127.0.0.1:8766/listen?id=p03_vaswani2017) · [Yeniden doğrulama ve dinleme ölçümleri](research/completion.md)
 
-**Akıcı dinle** artık otomatik kısa özetin tüm cümlelerini kaynak sırasına ve sonuç bölümüne göre düzenler. Ek bağlam cümleleri de seslendirilir. [Q, K ve V matrislerinin anlatıldığı konumu aç](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017&t=134.39). Bağlantıda `t` saniye cinsinden başlangıç konumudur.
+**Akıcı dinle** artık otomatik kısa özetin tüm cümlelerini kaynak sırasına ve sonuç bölümüne göre düzenler. Ek bağlam cümleleri de seslendirilir. [Q, K ve V matrislerinin anlatıldığı konumu aç](http://127.0.0.1:8766/listen?id=p03_vaswani2017&t=134.39). Bağlantıda `t` saniye cinsinden başlangıç konumudur.
 
 **Geniş özeti oku** seçildiğinde kısa özetin dışındaki ölçümler, koşullar ve örnekler de görünür. Yerel modeller yeni alıntılardan sonra eşleşmeyi tekrar ölçer. **Kapsam** sekmesi taranan adayların ilk ve son durumunu, varsa incelenmesi gereken alıntıları gösterir. Özetin her önemli bilgiyi taşıdığı garanti edilemez.
 
@@ -75,7 +75,7 @@ Makine açık kalmalı. **scripts\stop-production.cmd** açık işi bitirip izle
 
 Tam metin ve kısa özet oynatıcısında **Ayarlar → Dinleme biçimi** cümle tekrarı ve cümlede durma seçeneklerini açar. **Yeri işaretle** ile cümle başını kaydet. İki sesin işaretleri ayrıdır.
 
-[Kütüphane](http://127.0.0.1:8766/reader/player/library.html) sayfasında başlığa veya yazara göre ara. **Özeti oku** kısa metni, geniş özeti ve kapsamı açar. **Özet** ve **Tam ses** kayıtları sayfadan ayrılmadan dinletir. **MP4** kelime vurgulu videoyu açar. Başlığa tıklayarak PDF ve sesin birlikte ilerlediği oynatıcıya geçebilirsin.
+[Kütüphane](http://127.0.0.1:8766/) sayfasında başlığa veya yazara göre ara. **Özeti oku** kısa metni, geniş özeti ve kapsamı açar. **Özet** ve **Tam ses** kayıtları sayfadan ayrılmadan dinletir. **MP4** kelime vurgulu videoyu açar. Başlığa tıklayarak PDF ve sesin birlikte ilerlediği oynatıcıya geçebilirsin.
 
 **scripts\produce-all.cmd** yeni PDF’ler dahil tüm kayıtları tarar. Her kayıt için yerel özet, çalışma kartları, kısa özet sesi, ana ses ve 1080p video arar. Hazır dosyaları tekrar üretmeden eksikleri tamamlar. Yerel model, ses ve görüntü araçlarının kurulu olması gerekir. Ollama kapalıysa üretken aşama eksik gösterilir. Başlatıcı, yerel yöntemle üretilmiş bir özet hazır olmadan tam başarı bildirmez.
 
@@ -123,14 +123,14 @@ $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 & $py reader\build.py --chapter ch01 --video                     # + output\ch01\ch01.mp4
 & $py reader\video.py ch01 --speed 1.25                          # 1.25x hızlı video
 & $py reader\build.py --all --engine ming --voice UK_George --video
-& $py reader\serve.py --open                                     # oynatıcı: http://localhost:8765/reader/player/
+& $py reader\serve.py --open                                     # oynatıcı: http://localhost:8765/read
 ```
 Bölüm kimlikleri `output\chapters.json` içindedir: `introduction`, `ch01` … `ch38`, `conclusions`,
 `appendixa`, `appendixb`.
 
 ## Okuma ve çalışma
 
-[Oynatıcıyı aç](http://127.0.0.1:8765/reader/player/?id=p03_vaswani2017) · [Önceki kayıtları aç](http://127.0.0.1:8765/reader/player/?original=1&id=p03_vaswani2017) · [İlk inceleme ve dinleme deneyi](research/README.md)
+[Oynatıcıyı aç](http://127.0.0.1:8765/read?id=p03_vaswani2017) · [Önceki kayıtları aç](http://127.0.0.1:8765/read?original=1&id=p03_vaswani2017) · [İlk inceleme ve dinleme deneyi](research/README.md)
 
 - **PDF sayfası** özgün düzeni gösterir. **Akıcı metin** seçilebilir, yazı boyutu ayarlanabilir. Ses zamanına bağlı bir kelimeye tıklamak o noktadan dinlemeyi başlatır. Tabloların yerleşimi ve karmaşık formüller için PDF görünümünü kullan.
 - **Takip et** kapalıysa sayfalar ses konumunu değiştirmeden gezilir. **Okunan yere dön** takibi yeniden açar. **Yalnız ses** sayfayı gizler. Hız ve dinleme konumu her kitap ve makale için bu tarayıcıda saklanır.

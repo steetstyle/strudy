@@ -1,6 +1,6 @@
 # Yerel özetleme ve kapsam deneyi
 
-13 Aralık 2026 · [Oynatıcıda otomatik hazırlanan bir makaleyi aç](http://127.0.0.1:8766/reader/player/?id=p05_shi2022) · [Kullanım](../README.md) · [Ölçümü tekrarla](coverage_experiment.py)
+13 Aralık 2026 · [Oynatıcıda otomatik hazırlanan bir makaleyi aç](http://127.0.0.1:8766/read?id=p05_shi2022) · [Kullanım](../README.md) · [Ölçümü tekrarla](coverage_experiment.py)
 
 ## Hangi bilginin atlandığını nasıl anlarız?
 
@@ -23,7 +23,7 @@
 
 ## İlk kütüphane deneyi
 
-Bu bölüm 12 kaydın üretken modelle işlendiği ilk karşılaştırmayı anlatıyor. Daha sonra 53 kayıt da aynı aşamalardan geçti. [Yerel kütüphanede](http://127.0.0.1:8766/reader/player/library.html) beş düzenlenmiş metnin otomatik karşılığı da ayrı olarak bulunuyor.
+Bu bölüm 12 kaydın üretken modelle işlendiği ilk karşılaştırmayı anlatıyor. Daha sonra 53 kayıt da aynı aşamalardan geçti. [Yerel kütüphanede](http://127.0.0.1:8766/) beş düzenlenmiş metnin otomatik karşılığı da ayrı olarak bulunuyor.
 
 Kütüphanenin 11 makalesi ile 42 kitap kaydı işlendi. Ana metinde 459 bölüm veya paragraf grubu belirlendi. Mevcut kısa özetlerde 436, geniş görünümde 459 grup için en az bir bağlantı var. Eklerde 69 grubun 49’unda alıntı bulunuyor. Kalan 20 grubun PDF’de incelenmesi gerekiyor. Bu sayım yalnızca çıkarıcının bulduğu grupları kapsıyor.
 
@@ -62,4 +62,4 @@ $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 
 Deney betiği kayıtlı özetleri ve kaynak listelerini kullanır. Önceki otomatik özetler için `summary.baseline.json` gereklidir. Korunan beş düzenlenmiş kayıtta eski ve güncel kısa metin aynıdır. Otomatik sütunlar kaynak listesinden kısa özeti yeniden seçer ve geniş metindeki görünür cümleleri sayar. Model çalıştırmadan, kayıtları değiştirmeden karşılaştırma yapılabilir.
 
-Kontrol için 12 kaydın yalnızca PDF’den çıkarılmış metin ve yerleşim dosyaları boş bir çıktı dizinine kopyalandı. Önceden yazılmış özetler olmadan, yerel model önbelleğiyle çalışan üretim de 25 ve 33 eşleşme verdi. Üretim kodu [local_summary.py](../local_summary.py) içinde, oynatıcı [study.js](../player/study.js) içindedir.
+Kontrol için 12 kaydın yalnızca PDF’den çıkarılmış metin ve yerleşim dosyaları boş bir çıktı dizinine kopyalandı. Önceden yazılmış özetler olmadan, yerel model önbelleğiyle çalışan üretim de 25 ve 33 eşleşme verdi. Üretim kodu [local_summary.py](../local_summary.py) içinde, oynatıcı [study.js](../app/app/read.tsx) içindedir.

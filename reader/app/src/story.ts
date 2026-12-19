@@ -1,4 +1,4 @@
-// reader/ui/src/story.ts ile aynı: model yalnızca etiket önerir, bileşen veya bağlantı üretmez.
+// Model yalnızca etiket önerir, bileşen veya bağlantı üretmez.
 export type Scene={phrase:string;icon:string;fallback:boolean}
 export type Story={image:string;video:string|null;scenes:Scene[];layout:string;style:string;lines:{start:number;text:string;src:number}[]}
 export const modes=['auto','orbit','sequence'] as const

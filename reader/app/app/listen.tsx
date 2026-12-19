@@ -1,4 +1,4 @@
-// Cümle eşlemeli dinleme (reader/player/listen.html). Okunan cümle ve kelime vurgulanır, dinleme biçimleri
+// Cümle eşlemeli dinleme. Okunan cümle ve kelime vurgulanır, dinleme biçimleri
 // (kesintisiz, hatırlama molası, cümlede dur, cümleyi tekrarla, pasajda dur), yer imleri ve kaynak paragrafı.
 import {
   Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,

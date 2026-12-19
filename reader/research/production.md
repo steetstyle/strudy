@@ -2,7 +2,7 @@
 
 Bu rapor ilk üretime aittir. [14 Aralık dinleme deneyinde](listening.md) 53 yeni ses dosyası ve güncellenmiş kapsam ölçümleri bulunuyor.
 
-13 Aralık 2026 tarihli üretim 11 makale ve 42 kitap kaydını kapsıyor. [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) her kaydın otomatik sürümünü açıyor. [Dinleme kontrolü](http://127.0.0.1:8766/output/updated/quality.html) işaretlenen parçaları doğrudan çalıyor. Sunucuyu yeniden başlatmak için [kullanım kılavuzuna](../README.md) bak.
+13 Aralık 2026 tarihli üretim 11 makale ve 42 kitap kaydını kapsıyor. [Kütüphane](http://127.0.0.1:8766/) her kaydın otomatik sürümünü açıyor. [Dinleme kontrolü](http://127.0.0.1:8766/output/updated/quality.html) işaretlenen parçaları doğrudan çalıyor. Sunucuyu yeniden başlatmak için [kullanım kılavuzuna](../README.md) bak.
 
 | Çıktı | Hazır kayıt | İçerik veya toplam süre |
 |---|---:|---|

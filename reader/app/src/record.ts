@@ -1,4 +1,4 @@
-// Dinleme kaydı türleri ve saf seçim mantığı (reader/player/listen.js ve extras.js ile aynı kurallar).
+// Dinleme kaydı türleri ve saf seçim mantığı.
 export type Sentence = {
   src: number | string; original?: number; offset: number; text: string; wording?: string; quote?: string; section?: string;
   s: number; e: number; times: (number | null)[]; qc?: { flags: string[]; sequence_error: number };

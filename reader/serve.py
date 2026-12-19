@@ -29,7 +29,6 @@ import strudy_mcp as mcp
 import config
 
 PROJECT = config.PROJECT
-LEGACY = PROJECT / 'reader' / 'player'
 COOKIE = 'strudy_session'
 MAX_BODY = 2048
 LOOPBACK = {'127.0.0.1', '::1', '::ffff:127.0.0.1'}
@@ -38,6 +37,21 @@ STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
                 '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.ttf': 'font/ttf',
                 '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json', '.txt': 'text/plain; charset=utf-8',
                 '.webmanifest': 'application/manifest+json'}
+
+
+def legacy_route(page: str, query: str) -> str | None:
+    """Eski /reader/player/ sayfasının uygulamadaki adresi. Adres parametreleri aynı anlamda korunur."""
+    params = parse_qs(query, keep_blank_values=True)
+    flat = {k: v[0] for k, v in params.items()}
+    route = {'': '/read', 'index.html': '/read', 'library.html': '/', 'phone.html': '/', 'listen.html': '/listen',
+             'replay.html': '/review', 'studio.html': '/studio'}.get(page)
+    if route is None:
+        return None
+    if page == 'studio.html' and flat.pop('lesson', None) == '1':
+        route = '/lesson'
+        flat.pop('edition', None)
+    from urllib.parse import urlencode
+    return route + ('?' + urlencode(flat) if flat else '')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -233,20 +247,20 @@ class Handler(BaseHTTPRequestHandler):
                     wait = min(25.0, max(0.0, float((query.get('wait') or ['25'])[0] or 25)))
                     return self._json(200, self.remote.wait(after, wait))
                 return self._get_api(path)
-            if path.startswith('/reader/player/') and self.s.legacy_player:
-                if self._static(LEGACY, path[len('/reader/player/'):]):
-                    return
-                return self._error(404, 'Sayfa bulunamadı.')
-            if self.s.app_dir and self.s.app_dir.is_dir():
-                if self._static(self.s.app_dir, path, fallback='index.html'):
-                    return
-            elif path == '/' and self.s.legacy_player:
-                self.send_response(HTTPStatus.FOUND)
-                self.send_header('Location', '/reader/player/library.html')
+            if path.startswith('/reader/player/'):
+                # Eski HTML oynatıcının adresleri uygulamadaki karşılıklarına yönlendirilir (belgelerdeki bağlantılar).
+                target = legacy_route(path[len('/reader/player/'):], urlsplit(self.path).query)
+                if not target:
+                    return self._error(404, 'Sayfa bulunamadı.')
+                self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+                self.send_header('Location', target)
                 self.send_header('Content-Length', '0')
                 self._common()
                 self.end_headers()
                 return
+            if self.s.app_dir and self.s.app_dir.is_dir():
+                if self._static(self.s.app_dir, path, fallback='index.html'):
+                    return
             return self._error(404, 'Sayfa bulunamadı.')
         except api.NotFound:
             return self._error(404, 'Kayıt bulunamadı.')
@@ -264,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
         query = dict(p.split('=', 1) for p in urlsplit(self.path).query.split('&') if '=' in p)
         if m[2]:
             return self._json(200, api.record(self.s, m[2], query.get('edition', 'listen')))
-        return self._json(200, api.reading(self.s, m[3]))
+        return self._json(200, api.reading(self.s, m[3], query.get('summary', 'auto'), query.get('original') == '1'))
 
     def do_POST(self):
         path = urlsplit(self.path).path

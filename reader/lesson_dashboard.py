@@ -16,7 +16,7 @@ def dashboard(totals,docs):
         if entry.get('motion'):
             movies[d['document']]=entry['motion']['video']
         if entry['review']['sha256']!=d['sha256']:raise ValueError('Report changed')
-        href='/reader/player/studio.html?'+urlencode(dict(id=d['document'],edition='topics',lesson=1))
+        href='/lesson?'+urlencode(dict(id=d['document']))
         links=[]
         for item in d['flagged']:
             i=item['scene']-1
@@ -73,7 +73,7 @@ def dashboard(totals,docs):
     a:focus-visible{outline:3px solid #ffcf7d;outline-offset:-4px}a:hover{background:#20423a}
     p{color:#c8d9cf;font-size:.95rem}strong{color:#a5ebc7}time{font-variant-numeric:tabular-nums}
     @media(max-width:415px){h2{font-size:1.06rem}small,.review{font-size:.74rem}.paper,.review,.issue{padding:13px;gap:10px}img{width:48px}}
-    </style><header><b>Strudy</b><a href="/reader/player/library.html">Library ↗</a></header>"""
+    </style><header><b>Strudy</b><a href="/">Library ↗</a></header>"""
     t=totals
     result=''
     if (ROOT/'motion-report.json').is_file():
@@ -85,7 +85,7 @@ def dashboard(totals,docs):
             The diagram must move, agree with the narration and match the correct transcript in both orders.
             <a href="motion-report.json">View motion checks ↗</a></p>"""
     page+=f"""<main><h1>Lesson review</h1>
-    <p><a href="/reader/player/replay.html">Check every scene ↗</a></p>
+    <p><a href="/review">Check every scene ↗</a></p>
     <p><strong>{t['videos']} English lessons · {t['scenes']} scenes</strong><br>
     {t['pending']} still scenes flagged for review · {t['audioFlags']} audio flags</p>
     {result}<p>Explore motion opens specific animations and possible mismatches. The local model samples three frames per check against the spoken words.</p>

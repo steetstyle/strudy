@@ -1,6 +1,6 @@
 # Geniş özeti yeniden denetleme ve kesintisiz okuma
 
-15 Aralık 2026 · [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) · [Geniş özet](http://127.0.0.1:8766/reader/player/?id=p03_vaswani2017&local=1&notes=detail) · [Matris açıklamasını dinle](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017&t=134.39)
+15 Aralık 2026 · [Kütüphane](http://127.0.0.1:8766/) · [Geniş özet](http://127.0.0.1:8766/read?id=p03_vaswani2017&local=1&notes=detail) · [Matris açıklamasını dinle](http://127.0.0.1:8766/listen?id=p03_vaswani2017&t=134.39)
 
 ## Kapsam nasıl değişti?
 

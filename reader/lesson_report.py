@@ -82,7 +82,7 @@ def validate(f,clip):
         lexicalWin=sum(x['after']['recall']>x['after']['neighbor'] for x in checked),
         shiftedTranscriptFlags=mismatched_control(rows,audio,vision),
         vsShifted=sum(r['own']>r['shifted'] for r in controls),vsNext=sum(r['own']>r['next'] for r in controls),
-        reviewLink='http://127.0.0.1:8766/reader/player/studio.html?id='+f.parent.name+'&edition=topics&lesson=1&review=1',
+        reviewLink='http://127.0.0.1:8766/lesson?id='+f.parent.name+'&review=1',
         flagged=[dict(scene=i+1,time=row['start'],flags=assessment['after']['flags']) for i,(row,assessment)
                  in enumerate(zip(rows,checked,strict=True)) if assessment['after']['flags']])
 

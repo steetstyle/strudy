@@ -200,7 +200,7 @@ def watch(cpu=False,once=False,interval=5):
             write_json(STATE,status,1)
             print(phase,name,message,flush=True)
         update("İzleniyor")
-        print("http://127.0.0.1:8766/reader/player/library.html",flush=True)
+        print("http://127.0.0.1:8766/",flush=True)
         heartbeat=time.monotonic()
         try:
             while not STOP.exists():

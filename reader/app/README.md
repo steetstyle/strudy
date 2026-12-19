@@ -8,8 +8,12 @@ Ekranlar: kütüphane (`/`, sekmeler: Kütüphane, Geçmiş, Kaydedilenler), Kay
 arXiv ekleme, adım çizelgesi; yalnızca yerel modda), dinleme (`/listen`), okuma ve çalışma (`/read`), görsel
 stüdyo (`/studio`), video ders (`/lesson`) ve sahne denetimi (`/review`). **Sunucu seç** düğmesi her
 platformda kayıtlı sunucular arasında geçiş yapar; oradan **Dış uygulamalar** (`/integrations`) MCP bağlantı
-ayarını gösterir (bkz. [DEPLOY.md](../DEPLOY.md)). Telefonda sekmeler altta sabit çubukta, geniş ekranda üstte durur. Eski HTML oynatıcıdaki adres parametreleri
-(`id`, `edition`, `t`, `decisions=1`) aynı anlamda çalışır.
+ayarını gösterir (bkz. [DEPLOY.md](../DEPLOY.md)). Telefonda sekmeler altta sabit çubukta, geniş ekranda üstte durur.
+
+Okuma ekranında düzenlenmiş özeti olan kayıtlar için **Otomatik özet / Düzenlenmiş özet** seçimi, güncellemeden
+önceki kayıtlar için **Önceki sürüm** ve tam metinde **PDF sayfası / Akıcı metin / Yalnız ses** görünümleri vardır.
+Eski HTML oynatıcı kaldırıldı. `/reader/player/...` adresleri uygulamadaki karşılıklarına yönlendirilir ve
+parametreler (`id`, `edition`, `t`, `notes`, `local=1`, `original=1`, `decisions=1`) aynı anlamda çalışır.
 
 ## Kurulum
 

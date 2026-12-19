@@ -17,7 +17,7 @@ export function parts(title: string): [string, string] {
 
 export const fold = (t: string) => t.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
 
-/** Başlangıç zamanına göre sıralı öğelerde t anındaki öğe (reader/player/collection.js ile aynı). */
+/** Başlangıç zamanına göre sıralı öğelerde t anındaki öğe. */
 export function locate<T extends { s: number; cue?: number }>(items: T[], t: number) {
   let low = 0;
   let high = items.length;

@@ -1,4 +1,4 @@
-// Görsel stüdyo (reader/ui/src/studio.tsx, Studio): pasaj seç, kavram şeması çiz, anlatımla videoya dönüştür, kendini dene.
+// Görsel stüdyo: pasaj seç, kavram şeması çiz, anlatımla videoya dönüştür, kendini dene.
 import { A2uiSurface, DecisionFlow } from "@kit/a2ui/native";
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Spinner, Text } from "@kit/ui-native";
 import { useEvent } from "expo";

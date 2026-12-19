@@ -2,7 +2,7 @@
 
 14 Aralık 2026 · 11 makale ve 42 kitap kaydı · İngilizce ses, Türkçe arayüz
 
-[Örnek kaydı dinle](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017) · [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) · [İşaretlenen parçalar](http://127.0.0.1:8766/output/updated/quality.html) · [Ölçüm verisi](../../output/updated/listening_review.json)
+[Örnek kaydı dinle](http://127.0.0.1:8766/listen?id=p03_vaswani2017) · [Kütüphane](http://127.0.0.1:8766/) · [İşaretlenen parçalar](http://127.0.0.1:8766/output/updated/quality.html) · [Ölçüm verisi](../../output/updated/listening_review.json)
 
 **Güncelleme** · [Kısa özetin tamamını okuyan sürüm ve yeni ölçümler](completion.md). Aşağıdaki sayılar ilk pasaj seçicisine aittir.
 

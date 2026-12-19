@@ -1,9 +1,9 @@
-// Okuma (reader/player/index.html): kaynak bağlantılı özetler, kapsam denetimi, sayfa görüntülü tam metin ve alıştırma.
+// Okuma: kaynak bağlantılı özetler, kapsam denetimi, sayfa görüntülü tam metin ve alıştırma.
 import {
   Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Input, Label, Spinner, Switch, Text,
 } from "@kit/ui-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { ChevronDown, ChevronLeft, ChevronRight, GraduationCap, Headphones } from "lucide-react-native";
+import { ChevronDown, ChevronLeft, ChevronRight, GraduationCap, Headphones, History, LocateFixed } from "lucide-react-native";
 import * as React from "react";
 import { Image, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import tokens from "../src/illustration.tokens.json";
@@ -26,15 +26,20 @@ type Summary = {
 type Word = { t: string; x0: number; y0: number; x1: number; y1: number; s?: number; e?: number; line: number; sent?: number };
 type Book = { title: string; audio?: string; duration?: number; pages: { image: string; width: number; height: number; words: Word[] }[]; sections?: { title: string; level: number; s: number }[]; asides?: { type: string; label: string; s: number; e: number }[] };
 type TopicText = { words: number; goals: number; review: string[]; groups: { label: string; items: Sentence[] }[]; reading: { group: number; text: string; src: number[]; kind?: string }[] };
-type Reading = { id: string; book: Book | null; bookBase: string | null; summary: Summary | null; summaryBase: string | null; topicText: TopicText | null; extract: unknown };
+type Reading = { id: string; book: Book | null; bookBase: string | null; summary: Summary | null; summaryBase: string | null; topicText: TopicText | null; extract: unknown;
+  variant?: "local" | "edited" | null; variants?: ("local" | "edited")[]; original?: boolean; hasOriginal?: boolean };
 type Tab = "topics" | "short" | "detail" | "audit" | "full" | "practice";
 const ASIDES: Record<string, string> = { fn: "Dipnotlar", fig: "Şekil yazıları", tab: "Tablo yazıları", auth: "Yazar adları", sur: "Kurum ve unvanlar", cite: "Atıflar", ref: "Kaynakça" };
 
 export default function ReadScreen() {
-  const params = useLocalSearchParams<{ id?: string; notes?: string; full?: string; src?: string; page?: string }>();
+  const params = useLocalSearchParams<{ id?: string; notes?: string; full?: string; src?: string; page?: string; summary?: string; local?: string; original?: string }>();
   const lib = useJson<Library>("/api/v1/library");
   const id = params.id || lib.data?.rows[0]?.id;
-  const { data, error } = useJson<Reading>(id ? "/api/v1/reading/" + encodeURIComponent(id) : null);
+  // Eski oynatıcı adresleri: local=1 otomatik özeti, original=1 güncellemeden önceki kayıtları açar.
+  const variant = params.summary === "edited" || params.summary === "local" ? params.summary : params.local === "1" ? "local" : store.get<string>("read:summary", "auto");
+  const original = params.original === "1";
+  const query = new URLSearchParams({ ...(variant !== "auto" ? { summary: variant } : {}), ...(original ? { original: "1" } : {}) }).toString();
+  const { data, error } = useJson<Reading>(id ? "/api/v1/reading/" + encodeURIComponent(id) + (query ? "?" + query : "") : null);
   const tabs = React.useMemo(() => {
     if (!data) return [] as [Tab, string][];
     const t: [Tab, string][] = [];
@@ -81,6 +86,21 @@ export default function ReadScreen() {
       <ScrollView className="flex-1" contentContainerClassName="pb-10">
         <Wrap className="gap-4 pt-4">
           <Text role="heading" aria-level={1} variant="h1">{title}</Text>
+          {(data.variants?.length ?? 0) > 1 || data.hasOriginal || data.original ? (
+            <View className="flex-row flex-wrap items-center gap-2">
+              {(data.variants?.length ?? 0) > 1 && data.variant && (
+                <Segments label="Özet sürümü" value={data.variant} options={[["local", "Otomatik özet"], ["edited", "Düzenlenmiş özet"]] as const}
+                  onChange={(v) => { store.set("read:summary", v); router.setParams({ summary: v, local: undefined }); }} />
+              )}
+              {(data.hasOriginal || data.original) && (
+                <Button variant={data.original ? "secondary" : "ghost"} size="sm" aria-pressed={!!data.original}
+                  onPress={() => router.setParams({ original: data.original ? undefined : "1" })}>
+                  <Icon as={History} /><Text>{data.original ? "Güncel sürüme dön" : "Önceki sürüm"}</Text>
+                </Button>
+              )}
+            </View>
+          ) : null}
+          {data.original && <Notice tone="warning">Güncellemeden önceki kayıtlar gösteriliyor. Kapsamlı özet ve son düzeltmeler bu sürümde yok.</Notice>}
           <Segments label="Görünüm" value={current} options={tabs} onChange={(t) => setTab(t)} />
           {current === "topics" && data.topicText && <Topics text={data.topicText} summary={s} showSource={showSource} />}
           {current === "short" && s && <Short summary={s} listen={listenSummary} showSource={showSource} audit={() => setTab("audit")} active={audio?.kind === "summary" ? time : -1} />}
@@ -342,6 +362,8 @@ function Pages({ book, base, summary, focus, setFocus, time, playing, listen }: 
   const [follow, setFollow] = React.useState(store.get("follow", true));
   const [skip, setSkip] = React.useState<Record<string, boolean>>(() => store.get("asides:skip", {}));
   const [width, setWidth] = React.useState(0);
+  // Eski oynatıcıdaki görünümler: PDF sayfası, akıcı metin (yeniden satırlanmış) ve yalnız ses.
+  const [view, setView] = React.useState<"pdf" | "text" | "audio">(() => store.get("read:view", "pdf"));
   const initial = focus.page ?? (focus.src !== undefined ? summary?.paras[focus.src]?.[0]?.page : undefined);
   const [page, setPage] = React.useState(initial ?? 0);
   React.useEffect(() => {
@@ -395,7 +417,12 @@ function Pages({ book, base, summary, focus, setFocus, time, playing, listen }: 
           <Switch aria-labelledby="follow" checked={follow} onCheckedChange={(v) => { setFollow(v); store.set("follow", v); }} />
         </View>
         {focus.src !== undefined && focus.src >= 0 && <Button variant="ghost" size="sm" onPress={() => setFocus({})}><Text>Vurguyu kaldır</Text></Button>}
+        {current && current.page !== page && (
+          <Button variant="outline" size="sm" onPress={() => setPage(current!.page)}><Icon as={LocateFixed} /><Text>Okunan yere dön</Text></Button>
+        )}
       </View>
+      <Segments label="Görünüm biçimi" value={view} options={[["pdf", "PDF sayfası"], ["text", "Akıcı metin"], ...(book.audio ? [["audio", "Yalnız ses"] as const] : [])] as const}
+        onChange={(v) => { setView(v); store.set("read:view", v); }} />
       {book.audio && <Text variant="caption">Dinlemek için sayfadaki bir satıra dokun. Okunan satır vurgulanır.</Text>}
       {types.length > 0 && book.audio && (
         <Collapsible>
@@ -410,8 +437,10 @@ function Pages({ book, base, summary, focus, setFocus, time, playing, listen }: 
           </CollapsibleContent>
         </Collapsible>
       )}
-      <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} className="w-full overflow-hidden rounded-md border border-line" style={{ backgroundColor: tokens.page.paper }}>
-        {p && width > 0 && (
+      {view === "text" && p && <Flow words={p.words} current={current} listen={listen} />}
+      {view === "audio" && <Spoken book={book} words={words} current={current} time={time} />}
+      <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} className={"w-full overflow-hidden rounded-md border border-line" + (view === "pdf" ? "" : " hidden")} style={{ backgroundColor: tokens.page.paper }}>
+        {p && width > 0 && view === "pdf" && (
           <Pressable onPress={(e) => {
             // react-native-web dokunma konumunu locationX ile vermez; DOM olayının offsetX/offsetY değeri kullanılır.
             const n = e.nativeEvent as unknown as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
@@ -428,6 +457,56 @@ function Pages({ book, base, summary, focus, setFocus, time, playing, listen }: 
         )}
       </View>
       {current && <Text variant="caption">{"Okunan yer · s. " + (current.page + 1) + " · " + clock(time)}</Text>}
+    </View>
+  );
+}
+
+type PageWord = Book["pages"][number]["words"][number];
+
+/** Akıcı metin: sayfadaki kelimeler cümle cümle yeniden satırlanır; okunan kelime vurgulanır, dokununca oradan dinlenir. */
+function Flow({ words, current, listen }: { words: PageWord[]; current?: PageWord & { page: number }; listen: (t: number) => void }) {
+  const paragraphs = React.useMemo(() => {
+    const out: PageWord[][] = [];
+    let last: PageWord | undefined;
+    for (const w of words) {
+      // Satır arası büyükse veya cümle girintiyle başlıyorsa yeni paragraf.
+      if (!last || w.y0 - last.y1 > 0.012 || (w.line !== last.line && w.x0 - last.x0 > 0.03 && w.sent !== last.sent)) out.push([]);
+      out[out.length - 1].push(w);
+      last = w;
+    }
+    return out;
+  }, [words]);
+  return (
+    <View className="gap-3 rounded-md border border-line bg-surface-1 p-4">
+      {paragraphs.map((para, i) => (
+        <Text key={i} className="text-reading text-body-lg">
+          {para.map((w, j) => {
+            const now = !!current && w.s === current.s && w.t === current.t;
+            const line = !!current && w.line === current.line && w.sent === current.sent;
+            return (
+              <Text key={j} onPress={Number.isFinite(w.s) ? () => listen(w.s!) : undefined}
+                className={now ? "rounded-sm bg-brand-subtle font-semibold" : line ? "bg-neutral-subtle" : undefined}>
+                {w.t + " "}
+              </Text>
+            );
+          })}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** Yalnız ses: sayfa yerine okunan cümle ve bölüm büyük yazıyla gösterilir. */
+function Spoken({ book, words, current, time }: { book: Book; words: (PageWord & { page: number })[]; current?: PageWord & { page: number }; time: number }) {
+  const sentence = current ? words.filter((w) => w.page === current.page && w.sent === current.sent && (current.sent !== undefined || w.line === current.line)) : [];
+  const section = [...(book.sections ?? [])].reverse().find((x) => x.s <= time);
+  return (
+    <View className="min-h-48 justify-center gap-3 rounded-md border border-line bg-surface-1 p-6">
+      {section && <Text variant="caption">{section.title}</Text>}
+      <Text className="text-reading text-heading-md">
+        {sentence.length ? sentence.map((w, i) => <Text key={i} className={w === current || (w.s === current?.s && w.t === current?.t) ? "text-on-surface" : "text-on-surface-subtle"}>{w.t + " "}</Text>) : "Dinlemeyi başlatınca okunan cümle burada görünür."}
+      </Text>
+      {book.duration ? <Text variant="caption">{clock(time) + " / " + clock(book.duration)}</Text> : null}
     </View>
   );
 }

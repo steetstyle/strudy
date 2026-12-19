@@ -2,7 +2,7 @@
 
 [15 Aralık güncellemesi · Geniş özeti tekrar denetleme, Akıcı dinle ve güncel ölçümler](completion.md). Aşağıdaki sayılar önceki sürüme aittir.
 
-14 Aralık 2026 · [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) · [Huang örneği](http://127.0.0.1:8766/reader/player/listen.html?id=p09_huang2024&edition=deep) · [Ses uyarıları](http://127.0.0.1:8766/output/updated/quality.html)
+14 Aralık 2026 · [Kütüphane](http://127.0.0.1:8766/) · [Huang örneği](http://127.0.0.1:8766/listen?id=p09_huang2024&edition=deep) · [Ses uyarıları](http://127.0.0.1:8766/output/updated/quality.html)
 
 ## Bir PDF için sistemin yaptığı işler
 

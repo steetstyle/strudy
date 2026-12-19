@@ -1,4 +1,4 @@
-// Kayıt seçenekleri ve A2UI karar yüzeyi. reader/ui/src/actions.ts'nin uygulama sürümü:
+// Kayıt seçenekleri ve A2UI karar yüzeyi:
 // bağlantılar HTML sayfaları yerine uygulama ekranlarına (expo-router) ve /output medya yollarına gider.
 import { duration } from "./format";
 import * as store from "./store";

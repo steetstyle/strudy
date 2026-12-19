@@ -494,7 +494,7 @@ def main():
     if failed:
         print(f"\nBaşarısız bölümler (tekrar çalıştırınca kaldığı yerden devam eder): {' '.join(failed)}")
     if ids:
-        print(f"\nOynatıcı: cd \"{PROJECT}\" ; python reader/serve.py --open  ->  http://localhost:8765/reader/player/")
+        print(f"\nOynatıcı: cd \"{PROJECT}\" ; python reader/serve.py --open  ->  http://localhost:8765/")
 
 
 if __name__ == "__main__":
