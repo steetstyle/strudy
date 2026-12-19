@@ -4,6 +4,7 @@ import {
   Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
   Icon, Input, Label, Slider, Spinner, Switch, Text,
 } from "@kit/ui-native";
+import { onPlayback, reportPlayer } from "../src/remote";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, type AudioPlayer } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
 import { Bookmark, ChevronLeft, ChevronRight, ListTree, Pause, Play, Settings2, SkipBack, SkipForward, Sparkles } from "lucide-react-native";
@@ -200,6 +201,20 @@ function Player({ plan, lib, autoplay, at, edition }: { plan: Plan; lib?: Librar
     if (smart && pausedAt.current && Date.now() - pausedAt.current >= 30000 && player.currentTime < rows[n].e) seek(rows[n].s);
     play();
   }
+  // Dış uygulamadan (MCP) gelen oynatma komutları; oynatıcı durumu geri bildirilir.
+  const remote = React.useRef({ play, toggle, seek });
+  remote.current = { play, toggle, seek };
+  React.useEffect(() => onPlayback((c) => {
+    if (c.action === "play" && !player.playing) remote.current.play();
+    else if (c.action === "pause" && player.playing) remote.current.toggle();
+    else if (c.action === "toggle") remote.current.toggle();
+    else if (c.action === "seek" && c.t !== undefined) remote.current.seek(c.t);
+    else if (c.action === "rate" && c.rate) setSpeed(String(c.rate));
+  }), [player]);
+  React.useEffect(() => {
+    reportPlayer({ id: plan.id, title: plan.title, playing: status.playing, t: Math.round(status.currentTime), duration: Math.round(plan.duration) });
+  }, [plan.id, plan.title, plan.duration, status.playing, Math.round(status.currentTime / 10)]);
+  React.useEffect(() => () => reportPlayer({}), []);
   const jump = React.useCallback((index: number, start = true) => {
     const i = Math.max(0, Math.min(index, rows.length - 1));
     seek(rows[i].s);

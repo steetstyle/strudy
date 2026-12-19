@@ -5,7 +5,9 @@ import * as React from "react";
 import { Platform } from "react-native";
 import * as store from "./store";
 
-export type Health = { ok: boolean; mode: "local" | "published"; generation: boolean; auth: boolean; authorized: boolean; upload?: boolean };
+export type Health = { ok: boolean; mode: "local" | "published"; generation: boolean; auth: boolean; authorized: boolean; upload?: boolean;
+  /** Dış uygulamalar MCP ile bağlanabilir (mcp: uç noktanın yolu). */
+  remote?: boolean; mcp?: string };
 type Connection = { url: string; token: string; mediaKey: string };
 type State = Connection & {
   health?: Health;

@@ -22,7 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     STRUDY_OUTPUT=/data STRUDY_APP_DIR=/srv/app
 RUN useradd --system --uid 10001 --home-dir /srv strudy
 WORKDIR /srv/reader
-COPY reader/serve.py reader/api.py reader/config.py ./
+COPY reader/serve.py reader/api.py reader/config.py reader/strudy_mcp.py ./
 COPY --from=web /build/dist /srv/app
 USER strudy
 EXPOSE 8765

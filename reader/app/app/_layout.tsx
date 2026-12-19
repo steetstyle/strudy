@@ -11,6 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ServerProvider, useServer } from "../src/server";
 import * as store from "../src/store";
 import { Connect } from "../src/connect";
+import { RemoteBridge } from "../src/remote";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const FONTS = ["DMSans_400Regular", "DMSans_600SemiBold", "SourceSerif4_400Regular"] as const;
@@ -25,7 +26,12 @@ function Gate() {
   if (!ready) return null;
   // Belirteç isteyen sunucuda oturum yoksa veya sunucuya ulaşılamıyorsa bağlantı ekranı gösterilir.
   if (!health || (health.auth && !health.authorized)) return <Connect reason={error} />;
-  return <Stack screenOptions={{ headerShown: false, fullScreenGestureEnabled: false, title: "Strudy" }} />;
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false, fullScreenGestureEnabled: false, title: "Strudy" }} />
+      <RemoteBridge />
+    </>
+  );
 }
 
 export default function RootLayout() {

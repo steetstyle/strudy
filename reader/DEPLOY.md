@@ -92,6 +92,8 @@ ile giriş yapıp HttpOnly çerezle gönderir. Çerezde belirtecin kendisi deği
 | `GET /api/v1/records/<id>?edition=listen\|topics\|deep` | Tek kayıt ve medya kök yolu (`base`). |
 | `GET /api/v1/reading/<id>` | Tam metin, sayfa konumları, özetler, konu metni. |
 | `GET /api/v1/review` | Video ders sahne denetimi özeti. |
+| `POST /mcp` | MCP (Streamable HTTP, JSON-RPC). Belirteç veya bu bilgisayar. Aşağıda: Dış uygulamalar. |
+| `GET /api/v1/remote?after=N` | Açık uygulama için uzun bekleme: MCP'den gelen komutlar. |
 | `GET /api/v1/sources` | Yerel mod, bu bilgisayar: `sources/` içindeki PDF'lerin üretim durumu. |
 | `POST /api/v1/sources` | Yerel mod, bu bilgisayar: PDF yükler (gövde PDF, `X-Filename`, `X-Strudy: upload`, `?replace=1`). |
 | `POST /api/v1/sources/arxiv` | Yerel mod, bu bilgisayar: `{"id": "1706.03762"}` makaleyi arXiv'den indirir. |
@@ -120,5 +122,32 @@ Bu durumda uygulama belirteci `Authorization` başlığıyla gönderir. Ses, vid
 taşıyamadığı için `POST /api/v1/session` yanıtındaki medya anahtarı adrese `?k=` olarak eklenir. Bu anahtar
 belirteçten türetilir, yalnızca `/output/` dosyalarını açar ve API'ye erişim vermez. Belirteç değişince
 anahtar da geçersiz olur.
+
+### Dış uygulamalar (MCP)
+
+Her Strudy sunucusu (yerel veya yayın) `POST /mcp` adresinde bir MCP sunucusu açar (Streamable HTTP, JSON
+yanıt). Claude ve diğer MCP istemcileri buna bağlanıp kütüphanede arar ve o sunucuya bağlı açık web ve mobil
+uygulamaları yönetir. Uygulamadaki **Sunucu seç → Dış uygulamalar (MCP)** sayfası seçili sunucunun adresini ve
+hazır bağlantı komutlarını gösterir:
+
+```powershell
+claude mcp add --transport http strudy https://strudy.example.com/mcp --header "Authorization: Bearer <BELİRTEÇ>"
+```
+
+| Araç | Ne yapar |
+| --- | --- |
+| `library_search`, `record_details` | Kütüphanede arar, kaydın sürelerini ve bölümlerini verir. |
+| `app_open` | Açık uygulamada sayfa veya kayıt açar (`listen`, `read`, `lesson`, `studio`, `sources`...). |
+| `app_playback` | Oynat, duraklat, saniyeye git, hız. |
+| `app_show` | Uygulamada A2UI v1.0 kartı gösterir (başlık, metin, düğmeler veya tam `createSurface`). |
+| `app_state` | Açık sayfa, oynatma durumu ve karttaki düğme seçimleri. |
+| `sources_status`, `add_arxiv`, `retry_source` | Kaynaklarım. Yalnızca yerel modda ve bu bilgisayardan. |
+
+Erişim: `STRUDY_ACCESS_TOKEN` tanımlıysa `Authorization: Bearer` gerekir; tanımlı değilse MCP yalnızca bu
+bilgisayardan açılır. Tarayıcıdan gelen istekte `Origin` izinli olmalıdır. Uygulama komutları
+`GET /api/v1/remote` uzun beklemesiyle alır, durumunu `POST /api/v1/remote/state`, kart olaylarını
+`POST /api/v1/remote/event` ile bildirir (`X-Strudy: remote`). Kullanıcı Dış uygulamalar sayfasındaki
+**Uygulamayı yönetme izni** ile bu cihazda komut almayı kapatabilir. Komut kuyruğu bellektedir, sunucu
+yeniden başlayınca boşalır.
 
 Tüm ayarlar ve varsayılanları: [.env.example](../.env.example).

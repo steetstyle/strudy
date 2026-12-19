@@ -1,5 +1,6 @@
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Icon, Input, Separator, Text } from "@kit/ui-native";
-import { Check, Trash2 } from "lucide-react-native";
+import { router } from "expo-router";
+import { Check, Plug, Trash2 } from "lucide-react-native";
 import * as React from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useServer } from "./server";
@@ -73,6 +74,11 @@ export function ServerPicker({ reason, onDone }: { reason?: string; onDone?: () 
       <Button loading={busy === address} disabled={!!busy || !address.trim()} onPress={() => go(address, token)}>
         <Text>{address.trim().replace(/\/+$/, "") === url ? "Bağlan" : "Ekle ve bağlan"}</Text>
       </Button>
+      {health?.remote && onDone && (
+        <Button variant="outline" onPress={() => { onDone(); router.push("/integrations"); }}>
+          <Icon as={Plug} /><Text>Dış uygulamalar (MCP)</Text>
+        </Button>
+      )}
       <Text variant="caption">
         {web
           ? "Başka bir sunucuya bağlanmak için o sunucunun .env dosyasında STRUDY_ALLOWED_ORIGINS içinde " + (here || "bu adres") + " bulunmalı. Belirteç bu tarayıcıda saklanır."

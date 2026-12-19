@@ -7,7 +7,8 @@ sabit bir committir (bkz. `sync-kit.mjs` ve `kit-license.txt`, MIT).
 Ekranlar: kütüphane (`/`, sekmeler: Kütüphane, Geçmiş, Kaydedilenler), Kaynaklarım (`/sources`: PDF ve
 arXiv ekleme, adım çizelgesi; yalnızca yerel modda), dinleme (`/listen`), okuma ve çalışma (`/read`), görsel
 stüdyo (`/studio`), video ders (`/lesson`) ve sahne denetimi (`/review`). **Sunucu seç** düğmesi her
-platformda kayıtlı sunucular arasında geçiş yapar (bkz. [DEPLOY.md](../DEPLOY.md)). Eski HTML oynatıcıdaki adres parametreleri
+platformda kayıtlı sunucular arasında geçiş yapar; oradan **Dış uygulamalar** (`/integrations`) MCP bağlantı
+ayarını gösterir (bkz. [DEPLOY.md](../DEPLOY.md)). Telefonda sekmeler altta sabit çubukta, geniş ekranda üstte durur. Eski HTML oynatıcıdaki adres parametreleri
 (`id`, `edition`, `t`, `decisions=1`) aynı anlamda çalışır.
 
 ## Kurulum

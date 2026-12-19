@@ -33,6 +33,9 @@ adımlar süresiyle, süren adım kullandığı modelle (ör. Yerel özet `qwen3
 Kelime hizalama `wav2vec2`) ve GPU/CPU bilgisiyle, durduğu adım kırmızı. Sayfa kendiliğinden yenilenir.
 Kaynaklarım sekmesi yalnızca yerel modda ve Strudy'nin çalıştığı bilgisayardan görünür.
 
+Claude gibi dış uygulamalar MCP ile bağlanıp kayıt açabilir, oynatabilir, uygulamada kart gösterebilir ve
+arXiv'den makale ekleyebilir. Ayrıntı: [DEPLOY.md](DEPLOY.md#dış-uygulamalar-mcp).
+
 arXiv'deki her makalenin kendi lisansı vardır; sonuç mesajındaki bağlantı makalenin arXiv sayfasını açar.
 Yerelde okumak ve dinlemek için indirmek serbesttir. Üretilen özet, ses veya videoyu başkalarıyla
 paylaşacaksan makalenin lisansının buna izin verdiğini kontrol et (ör. CC BY izin verir, arXiv'in varsayılan

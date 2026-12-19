@@ -350,6 +350,51 @@ class ApiTests(unittest.TestCase):
         finally:
             srv.close()
 
+    def test_mcp_tools_and_remote_control(self):
+        token = 't' * 30
+        srv = Server(self.settings(access_token=token))
+        auth = {'Authorization': 'Bearer ' + token}
+        rpc = lambda method, params=None, i=1, h=auth: srv.call('/mcp', {'jsonrpc': '2.0', 'id': i, 'method': method, 'params': params or {}}, h)
+        try:
+            self.assertEqual(rpc('tools/list', h={})[0], 401)
+            self.assertEqual(rpc('tools/list', h={**auth, 'Origin': 'http://evil.test'})[0], 403)
+            status, _, body = rpc('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}})
+            self.assertEqual((status, json.loads(body)['result']['serverInfo']['name']), (200, 'strudy'))
+            self.assertEqual(srv.call('/mcp', {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, auth)[0], 202)
+            names = {t['name'] for t in json.loads(rpc('tools/list')[2])['result']['tools']}
+            self.assertTrue({'library_search', 'app_open', 'app_show', 'app_state', 'add_arxiv'} <= names)
+            found = json.loads(rpc('tools/call', {'name': 'library_search', 'arguments': {}})[2])['result']
+            self.assertGreaterEqual(found['structuredContent']['total'], 1)
+            # Yayın modunda yazan araçlar kapalı.
+            self.assertTrue(json.loads(rpc('tools/call', {'name': 'add_arxiv', 'arguments': {'id': '1706.03762'}})[2])['result']['isError'])
+            # Uygulamayı yönetme: komut kuyruğa girer, uygulama uzun beklemeyle alır.
+            rpc('tools/call', {'name': 'app_open', 'arguments': {'page': 'listen', 'id': 'p01_demo', 't': 12}})
+            rpc('tools/call', {'name': 'app_show', 'arguments': {'title': 'Devam?', 'buttons': [{'label': 'Evet', 'event': 'yes'}]}})
+            got = json.loads(srv.call('/api/v1/remote?after=0&wait=0', headers=auth)[2])
+            self.assertEqual([c['type'] for c in got['commands']], ['navigate', 'surface'])
+            self.assertEqual(got['commands'][0]['params'], {'id': 'p01_demo', 't': '12'})
+            self.assertEqual(json.loads(srv.call(f"/api/v1/remote?after={got['seq']}&wait=0", headers=auth)[2])['commands'], [])
+            self.assertEqual(srv.call('/api/v1/remote?after=0&wait=0')[0], 401)
+            # Uygulama durumu ve düğme olayı geri gelir.
+            self.assertEqual(srv.call('/api/v1/remote/event', {'name': 'yes'}, auth)[0], 403)
+            h = {**auth, 'X-Strudy': 'remote'}
+            srv.call('/api/v1/remote/state', {'route': '/listen', 'id': 'p01_demo', 'playing': True}, h)
+            srv.call('/api/v1/remote/event', {'name': 'yes', 'surface': 'mcp'}, h)
+            state = json.loads(rpc('tools/call', {'name': 'app_state', 'arguments': {}})[2])['result']['structuredContent']
+            self.assertEqual((state['app']['route'], [e['name'] for e in state['events']]), ('/listen', ['yes']))
+            self.assertEqual(json.loads(rpc('tools/call', {'name': 'app_state', 'arguments': {}})[2])['result']['structuredContent']['events'], [])
+            self.assertEqual(json.loads(rpc('nope')[2])['error']['code'], -32601)
+        finally:
+            srv.close()
+
+    def test_mcp_without_token_is_loopback_only(self):
+        srv = Server(self.settings())
+        try:
+            self.assertEqual(srv.call('/mcp', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'})[0], 200)
+            self.assertEqual(srv.call('/mcp', method='GET')[0], 405)
+        finally:
+            srv.close()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import api
+import strudy_mcp as mcp
 import config
 
 PROJECT = config.PROJECT
@@ -209,7 +210,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {'ok': True, 'version': api.API_VERSION, 'mode': self.s.mode,
                                         'generation': self.s.generation, 'auth': bool(self.s.access_token),
                                         'authorized': self._authorized(),
-                                        'upload': self.s.generation and self.client_address[0] in LOOPBACK})
+                                        'upload': self.s.generation and self.client_address[0] in LOOPBACK,
+                                        'remote': True, 'mcp': '/mcp'})
+            if path == '/mcp':
+                return self._error(405, 'MCP için POST kullan (Streamable HTTP, JSON yanıt).')
             if path.startswith('/api/') or path.startswith('/output/'):
                 if not self._authorized(media=path.startswith('/output/')):
                     return self._error(401, 'Erişim belirteci gerekli.')
@@ -222,6 +226,12 @@ class Handler(BaseHTTPRequestHandler):
                     if denied := self._local_denial(write=False):
                         return self._error(*denied)
                     return self._json(200, api.sources(self.s))
+                if path == '/api/v1/remote':
+                    # Uzun bekleme: açık uygulama MCP'den gelen komutları buradan alır.
+                    query = parse_qs(urlsplit(self.path).query)
+                    after = int((query.get('after') or ['0'])[0] or 0)
+                    wait = min(25.0, max(0.0, float((query.get('wait') or ['25'])[0] or 25)))
+                    return self._json(200, self.remote.wait(after, wait))
                 return self._get_api(path)
             if path.startswith('/reader/player/') and self.s.legacy_player:
                 if self._static(LEGACY, path[len('/reader/player/'):]):
@@ -266,6 +276,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._retry()
         if path == '/api/v1/sources/arxiv':
             return self._arxiv()
+        if path == '/mcp':
+            return self._mcp()
+        if path in ('/api/v1/remote/state', '/api/v1/remote/event'):
+            return self._remote(path.rsplit('/', 1)[1])
         m = re.fullmatch(r'/api(?:/v1)?/studio/(\w+)', path)
         if not m:
             return self._error(404, 'Uç nokta bulunamadı.')
@@ -329,6 +343,47 @@ class Handler(BaseHTTPRequestHandler):
         if self.client_address[0] not in LOOPBACK:
             return 403, 'PDF yalnızca bu bilgisayardan eklenebilir.'
         return None
+
+    def _mcp(self):
+        """MCP Streamable HTTP. Belirteç tanımlıysa Bearer ister, değilse yalnızca bu bilgisayardan kabul eder.
+        Tarayıcıdan gelen istekte Origin izinli olmalı (DNS rebinding koruması)."""
+        if not self._same_origin_or_allowed():
+            return self._error(403, 'İstek reddedildi.')
+        if self.s.access_token and not self._authorized():
+            return self._json(401, {'error': 'Erişim belirteci gerekli.'}, {'WWW-Authenticate': 'Bearer realm="strudy"'})
+        if not self.s.access_token and self.client_address[0] not in LOOPBACK:
+            return self._error(403, 'MCP başka cihazlardan yalnızca STRUDY_ACCESS_TOKEN tanımlıyken açılır.')
+        size = int(self.headers.get('Content-Length') or 0)
+        if self.headers.get_content_type() != 'application/json' or not 0 < size <= 256 * 1024:
+            return self._json(400, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error'}})
+        try:
+            body = json.loads(self.rfile.read(size))
+        except ValueError:
+            return self._json(400, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error'}})
+        local = self.s.generation and self.client_address[0] in LOOPBACK
+        batch = body if isinstance(body, list) else [body]
+        replies = [r for r in (mcp.handle(self.s, self.remote, m, local) for m in batch[:20]) if r is not None]
+        if not replies:
+            self.send_response(HTTPStatus.ACCEPTED)
+            self.send_header('Content-Length', '0')
+            self._common()
+            self.end_headers()
+            return
+        return self._json(200, replies if isinstance(body, list) else replies[0])
+
+    def _remote(self, kind: str):
+        """Açık uygulama durumunu (sayfa, kayıt, oynatma) veya A2UI yüzeyindeki düğme olayını bildirir."""
+        if self.headers.get('X-Strudy') != 'remote' or not self._same_origin_or_allowed():
+            return self._error(403, 'İstek reddedildi.')
+        if not self._authorized():
+            return self._error(401, 'Erişim belirteci gerekli.')
+        try:
+            body = self._read_body()
+        except (OverflowError, TypeError, ValueError):
+            return self._error(422, 'İstek okunamadı.')
+        clean = {str(k)[:40]: v for k, v in body.items() if isinstance(v, (str, int, float, bool, type(None), dict))}
+        (self.remote.report if kind == 'state' else self.remote.event)(clean)
+        return self._json(200, {'ok': True})
 
     def _arxiv(self):
         if denied := self._local_denial():
@@ -402,7 +457,7 @@ class Server(ThreadingHTTPServer):
 
 
 def make_server(settings: config.Settings) -> ThreadingHTTPServer:
-    handler = type('StrudyHandler', (Handler,), {'settings': settings})
+    handler = type('StrudyHandler', (Handler,), {'settings': settings, 'remote': mcp.Remote()})
     try:
         srv = Server((settings.host, settings.port), handler)
     except OSError as exc:
