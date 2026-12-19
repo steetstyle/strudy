@@ -1,7 +1,7 @@
 """Strudy HTTP API v1: veri okuma işlevleri.
 
 Sınır şöyle çizilir:
-  * Okuma uçları (kütüphane, kayıt, okuma, inceleme) yalnızca output/ altındaki hazır JSON dosyalarını okur.
+  * Okuma uçları (kütüphane, kayıt, okuma, research) yalnızca output/ altındaki hazır JSON dosyalarını okur.
     Yayın sunucusunda da çalışırlar ve standart kütüphane dışında bağımlılık gerektirmezler.
   * Üretim uçları (stüdyo çizimi, video, ders üretimi) yerel boru hattını (Ollama, modeller, FFmpeg) çağırır.
     Yalnızca STRUDY_MODE=local olan sunucuda açıktır. Yayın sunucusu bunların yerine

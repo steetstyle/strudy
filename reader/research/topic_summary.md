@@ -60,11 +60,11 @@ Proje kökünde PowerShell ile çalıştırılır.
 ```powershell
 $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 $env:STRUDY_OUTPUT = Join-Path (Get-Location) "output\updated"
-.\TumunuUret.cmd --verify --gate
-& $py reader/inceleme/konu_deneyi.py
-& $py reader/inceleme/kitap_kavramlari.py
-& $py reader/inceleme/ses_kaniti.py --all
-& $py reader/inceleme/kapsam_deneyi.py
+.\produce-all.cmd --verify --gate
+& $py reader/research/topic_experiment.py
+& $py reader/research/book_concepts.py
+& $py reader/research/audio_evidence.py --all
+& $py reader/research/coverage_experiment.py
 & $py -m unittest discover -s reader/tests -q
 node --test reader/tests/collection.test.js
 ```

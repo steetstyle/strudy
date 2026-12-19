@@ -6,7 +6,7 @@ kütüphanesiyle çalışır.
 
 ```
 bu bilgisayar (local)                          yayın sunucusu (published, Docker)
-TumunuUret.cmd → output/                       /data  ← paket klasörü (salt okunur)
+produce-all.cmd → output/                       /data  ← paket klasörü (salt okunur)
 publish.py     → anlık görüntü + paket  ──yükle──►  serve.py → /api/v1/*, /output/*, uygulama (/)
 ```
 

@@ -43,7 +43,7 @@ def main():
             prior=root/name/"summary.baseline.json"
             shutil.copyfile(prior if prior.exists() else root/name/"summary.json",
                             output/name/"summary.baseline.json")
-        subprocess.run([sys.executable,str(READER/"inceleme"/"kapsam_deneyi.py"),"--root",str(output)],
+        subprocess.run([sys.executable,str(READER/"research"/"coverage_experiment.py"),"--root",str(output)],
                        check=True)
 
 

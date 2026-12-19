@@ -5,7 +5,7 @@ hızı ayarlanabilir oynatıcı ve bölüm başına 1080p MP4 üretir.
 
 ## Tek adımda başlat
 
-Proje kökündeki **Strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi kurar, hazır olanı atlar:
+Proje kökündeki **scripts/strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi kurar, hazır olanı atlar:
 
 1. Araçlar: uv, git, ffmpeg ve Ollama (winget ile; kurulum onayını winget sorar).
 2. Python ortamları: ana boru hattı ve seçili ses motoru (`%USERPROFILE%\.strudy`).
@@ -14,11 +14,11 @@ Proje kökündeki **Strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi k
 5. Sunucuyu açar (http://127.0.0.1:8766/), tarayıcıyı açar ve yeni PDF izleyicisini başlatır.
 
 İndirmeden önce diskte yer olup olmadığını denetler. İlk çalıştırma uzun sürer, sonrakiler doğrudan açılır.
-`Strudy.cmd -Denetle` hiçbir şey kurmadan neyin eksik olduğunu gösterir, `Strudy.cmd -Kur` yalnızca kurar.
+`scripts/strudy.cmd -Denetle` hiçbir şey kurmadan neyin eksik olduğunu gösterir, `scripts/strudy.cmd -Kur` yalnızca kurar.
 Kapatmak için pencerede Ctrl+C. Port 8766'da eski bir Strudy sunucusu açıksa kapatılmak için onay ister.
 
 **Modeli değiştirmek:** proje kökünde `.env` dosyası oluştur (`.env.example` örnektir) ve ör.
-`STRUDY_TEXT_MODEL=qwen3:4b` veya `STRUDY_VOICE_ENGINE=kokoro` yaz. Strudy.cmd seçilen model eksikse indirir.
+`STRUDY_TEXT_MODEL=qwen3:4b` veya `STRUDY_VOICE_ENGINE=kokoro` yaz. scripts/strudy.cmd seçilen model eksikse indirir.
 Varsayılanlar: metin `qwen3:1.7b`, görsel denetim `qwen3-vl:2b-instruct`, ses VoxCPM2 (`mix01_desc`).
 
 ## PDF ekleme ve işlem durumu
@@ -49,23 +49,23 @@ Kurulum: [app/README.md](app/README.md). Hazır çıktıları Docker ile bir sun
 
 ## Yerel otomatik üretim
 
-[Thinking, Fast and Slow kitabının özetini oku ve dinle](http://127.0.0.1:8766/reader/player/listen.html?id=whole) · [Kapsam deneyi ve yöntem](inceleme/konu_ozeti.md)
+[Thinking, Fast and Slow kitabının özetini oku ve dinle](http://127.0.0.1:8766/reader/player/listen.html?id=whole) · [Kapsam deneyi ve yöntem](research/topic_summary.md)
 
 **Kapsamlı özet** her alt bölümün ana fikrini, koşullarını ve sonuçlarını kontrol ederek uzar. **Özeti oku** bu görünümle açılır. Kısa ve geniş özetler ayrıca seçilebilir. Kitap kartı girişten sonuca kadar tek bir ses kaydı açar. **Bölüme git** ile başlık seçebilir, **En baştan** ile girişe dönebilirsin. Bölümlerin sonunda otomatik devam etmek için dinleme biçimini **Kesintisiz** olarak bırak. Ek okuma notları ve PDF bağlantıları metinde yer alır. Ekler ayrıca dinlenebilir.
 
-[Kütüphaneyi aç](http://127.0.0.1:8766/reader/player/library.html) · [Derin dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p09_huang2024&edition=deep) · [Araştırma ve deney sonuçları](inceleme/yerel_uretim.md)
+[Kütüphaneyi aç](http://127.0.0.1:8766/reader/player/library.html) · [Derin dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p09_huang2024&edition=deep) · [Araştırma ve deney sonuçları](research/local_production.md)
 
-Kütüphanede **Yerel üretim açık** yazıyorsa İngilizce, metin katmanı olan PDF’yi proje kökündeki **sources** klasörüne kopyala. Görünmüyorsa **OtomatikUret.cmd** dosyasını çalıştır. Bu komut varsa açık sunucuyu kullanır, yoksa yalnızca bu bilgisayardan erişilen oynatıcıyı başlatır. Kütüphane sayfası açıkken kendini yeniler.
+Kütüphanede **Yerel üretim açık** yazıyorsa İngilizce, metin katmanı olan PDF’yi proje kökündeki **sources** klasörüne kopyala. Görünmüyorsa **scripts\auto-produce.cmd** dosyasını çalıştır. Bu komut varsa açık sunucuyu kullanır, yoksa yalnızca bu bilgisayardan erişilen oynatıcıyı başlatır. Kütüphane sayfası açıkken kendini yeniler.
 
 İzleyici dosyanın boyutu ve değiştirilme tarihi iki tarama boyunca sabit kalınca yerel modellerle çalışır. Önce metin ve sayfa konumları, ardından kısa ve geniş özet, çalışma soruları, tam ses, özet sesi, video ve pasajlar hazırlanır. Denetimden geçen dizin yayımlanır. Daha önce işlenmiş bir PDF aynı adla değiştirilirse önceki kayıt başarılı değişim sonrasında `output/.previous` altında kalır. Aynı içeriğe sahip aynı adlı dosya yeniden üretilmez.
 
-Makine açık kalmalı. **UretimiDurdur.cmd** açık işi bitirip izlemeyi kapatır. Windows başlangıcına servis kurulmaz. Yeniden başlatma sonrasında **OtomatikUret.cmd** ile izlemeyi açabilirsin. İzleyici çalışırken aynı klasör için ikinci bir toplu üretim başlatma. Proje OneDrive altında ise eşitleme Windows ve OneDrive ayarlarına bağlıdır.
+Makine açık kalmalı. **scripts\stop-production.cmd** açık işi bitirip izlemeyi kapatır. Windows başlangıcına servis kurulmaz. Yeniden başlatma sonrasında **scripts\auto-produce.cmd** ile izlemeyi açabilirsin. İzleyici çalışırken aynı klasör için ikinci bir toplu üretim başlatma. Proje OneDrive altında ise eşitleme Windows ve OneDrive ayarlarına bağlıdır.
 
 **Derin dinle** kısa kaydı korur, ana metinden ek pasajları araya yerleştirir. Uygun ek pasaj bulunamazsa yalnızca **Akıcı dinle** bağlantısı görünür. **Kayıt dışındaki alıntılar** içinde sayı veya koşul filtresiyle ara, varsa tam sesten dinle veya PDF’yi aç. **Hatırlama molası** her pasaj bitince bir boşluk doldurma sorusu gösterir. **Ayarlar** içinden uzun duraklamadan sonra cümle başına dönmeyi açabilirsin.
 
 ## Tüm kütüphaneyi üret
 
-[Akıcı dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017) · [Yeniden doğrulama ve dinleme ölçümleri](inceleme/tamamlama.md)
+[Akıcı dinlemeyi dene](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017) · [Yeniden doğrulama ve dinleme ölçümleri](research/completion.md)
 
 **Akıcı dinle** artık otomatik kısa özetin tüm cümlelerini kaynak sırasına ve sonuç bölümüne göre düzenler. Ek bağlam cümleleri de seslendirilir. [Q, K ve V matrislerinin anlatıldığı konumu aç](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017&t=134.39). Bağlantıda `t` saniye cinsinden başlangıç konumudur.
 
@@ -77,16 +77,16 @@ Tam metin ve kısa özet oynatıcısında **Ayarlar → Dinleme biçimi** cümle
 
 [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) sayfasında başlığa veya yazara göre ara. **Özeti oku** kısa metni, geniş özeti ve kapsamı açar. **Özet** ve **Tam ses** kayıtları sayfadan ayrılmadan dinletir. **MP4** kelime vurgulu videoyu açar. Başlığa tıklayarak PDF ve sesin birlikte ilerlediği oynatıcıya geçebilirsin.
 
-Proje kökündeki **TumunuUret.cmd** yeni PDF’ler dahil tüm kayıtları tarar. Her kayıt için yerel özet, çalışma kartları, kısa özet sesi, ana ses ve 1080p video arar. Hazır dosyaları tekrar üretmeden eksikleri tamamlar. Yerel model, ses ve görüntü araçlarının kurulu olması gerekir. Ollama kapalıysa üretken aşama eksik gösterilir. Başlatıcı, yerel yöntemle üretilmiş bir özet hazır olmadan tam başarı bildirmez.
+**scripts\produce-all.cmd** yeni PDF’ler dahil tüm kayıtları tarar. Her kayıt için yerel özet, çalışma kartları, kısa özet sesi, ana ses ve 1080p video arar. Hazır dosyaları tekrar üretmeden eksikleri tamamlar. Yerel model, ses ve görüntü araçlarının kurulu olması gerekir. Ollama kapalıysa üretken aşama eksik gösterilir. Başlatıcı, yerel yöntemle üretilmiş bir özet hazır olmadan tam başarı bildirmez.
 
 | Komut | İşlev |
 |---|---|
-| `.\TumunuUret.cmd` | Akıcı dinleme dahil eksik dosyaları üretir, doğrular ve kütüphaneyi günceller. |
-| `.\TumunuUret.cmd --cpu` | Ses, hizalama ve video kodlamasını işlemcide yapar. |
-| `.\TumunuUret.cmd --inbox` | İzleyici kapalıyken yeni ve değişen PDF’leri bir kez işler. |
-| `.\TumunuUret.cmd --verify --gate` | Dosyaları, kaynakları ve duraklamaları denetler. Her kayıt için checks.json yazar. |
-| `.\TumunuUret.cmd --verify` | Ses, MP4, pasaj zamanları ve kaynak bağlantılarını denetler. Kütüphane dizinini ve dinleme listesini yeniler. |
-| `.\OzetIzle.cmd` | Yalnızca yeni ve değişen makalelerin özetini hazırlar. |
+| `.\scripts\produce-all.cmd` | Akıcı dinleme dahil eksik dosyaları üretir, doğrular ve kütüphaneyi günceller. |
+| `.\scripts\produce-all.cmd --cpu` | Ses, hizalama ve video kodlamasını işlemcide yapar. |
+| `.\scripts\produce-all.cmd --inbox` | İzleyici kapalıyken yeni ve değişen PDF’leri bir kez işler. |
+| `.\scripts\produce-all.cmd --verify --gate` | Dosyaları, kaynakları ve duraklamaları denetler. Her kayıt için checks.json yazar. |
+| `.\scripts\produce-all.cmd --verify` | Ses, MP4, pasaj zamanları ve kaynak bağlantılarını denetler. Kütüphane dizinini ve dinleme listesini yeniler. |
+| `.\scripts\watch-summaries.cmd` | Yalnızca yeni ve değişen makalelerin özetini hazırlar. |
 
 Sunucu açık değilse proje kökünde çalıştır.
 
@@ -100,9 +100,9 @@ Kütüphane tamamen otomatik özetleri açar. Düzenlenmiş kısa özeti olan be
 
 [Dinleme kontrolünde](http://127.0.0.1:8766/output/updated/quality.html) belge adını açıp süreye basarak işaretlenen parçayı dinle. **Ses tanımanın duyduğu** ile kaynak metni karşılaştırabilirsin. Öncelikle tekrar, metin farkı ve zaman eşleşmesi uyarılarına bak. Özel adlar, teknik terimler ve kısaltmalar ses tanımayı yanıltabilir.
 
-Kapsamlı özette `TumunuUret.cmd` her üretimden sonra son ses dosyalarını denetler. `reader/voice_repair.py` uyarı alan cümleler için farklı okunuş ve hızları yerel Kokoro ile dener. Wav2Vec2 her denemeyi beklenen metni görmeden yazıya döker. Sistem sıkıştırmayı ve kitap birleştirmesini tamamladıktan sonra sesleri tekrar denetler. Birleşik dosya değişirse tüm bölümler yeniden kontrol edilir. En fazla üç turda, yeni uyarı oluşturmadan önceki uyarıları azaltan sürüm kaydedilir. Eksik son veya tekrar kalırsa üretim durur. Çözülemeyen diğer uyarılar raporda kalır.
+Kapsamlı özette `scripts\produce-all.cmd` her üretimden sonra son ses dosyalarını denetler. `reader/voice_repair.py` uyarı alan cümleler için farklı okunuş ve hızları yerel Kokoro ile dener. Wav2Vec2 her denemeyi beklenen metni görmeden yazıya döker. Sistem sıkıştırmayı ve kitap birleştirmesini tamamladıktan sonra sesleri tekrar denetler. Birleşik dosya değişirse tüm bölümler yeniden kontrol edilir. En fazla üç turda, yeni uyarı oluşturmadan önceki uyarıları azaltan sürüm kaydedilir. Eksik son veya tekrar kalırsa üretim durur. Çözülemeyen diğer uyarılar raporda kalır.
 
-[Tekrar denetlenen seslerde](http://127.0.0.1:8766/output/updated/quality.html#yeniden-dinle) okunuşu, PDF alıntısını ve tanınan metni karşılaştırabilirsin. Okunuşta sayı ve birimler açılabilir. Ekrandaki alıntılar ve kaynak bağlantıları korunur. `TumunuUret.cmd --verify --gate` sesi değiştirmeden mevcut sürümü kontrol eder. Karşılaştırma için `reader/inceleme/ses_kaniti.py --all` tüm parçaları önbelleksiz dinler ve ayrıca soru kümesini ölçer. Üretim aşaması soru kümesini kullanmaz.
+[Tekrar denetlenen seslerde](http://127.0.0.1:8766/output/updated/quality.html#yeniden-dinle) okunuşu, PDF alıntısını ve tanınan metni karşılaştırabilirsin. Okunuşta sayı ve birimler açılabilir. Ekrandaki alıntılar ve kaynak bağlantıları korunur. `scripts\produce-all.cmd --verify --gate` sesi değiştirmeden mevcut sürümü kontrol eder. Karşılaştırma için `reader/research/audio_evidence.py --all` tüm parçaları önbelleksiz dinler ve ayrıca soru kümesini ölçer. Üretim aşaması soru kümesini kullanmaz.
 
 Yeni toplu üretimde Kokoro `af_heart` sesi kullanılır. Daha önce tamamlanmış ana kaydın motoru ve sesi korunur. Wav2Vec2 kelime zamanlarını çıkarır, metni karşılaştırır ve belirgin hata görülen parçalar yeniden denenir. İsimler, formüller ve farklı dillerdeki örnekler kontrol gerektirebilir. MP4, varsayılan oynatıcı gibi kaynakçayı ve metin içi atıfları atlar. Zamanları ana kayda göre daha kısa olabilir. Seslendirme için ayrıştırıcının okuma metni kullanılır. Örneğin tablo hücreleri PDF’de incelenir.
 
@@ -110,7 +110,7 @@ Yeni toplu üretimde Kokoro `af_heart` sesi kullanılır. Daha önce tamamlanmı
 
 ## Kurulum (bir kez)
 ```powershell
-powershell -ExecutionPolicy Bypass -File reader\setup.ps1
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 ```
 Ortamlar `%USERPROFILE%\.strudy` altına kurulur (OneDrive dışında), modeller ilk kullanımda iner.
 
@@ -130,7 +130,7 @@ Bölüm kimlikleri `output\chapters.json` içindedir: `introduction`, `ch01` …
 
 ## Okuma ve çalışma
 
-[Oynatıcıyı aç](http://127.0.0.1:8765/reader/player/?id=p03_vaswani2017) · [Önceki kayıtları aç](http://127.0.0.1:8765/reader/player/?original=1&id=p03_vaswani2017) · [İlk inceleme ve dinleme deneyi](inceleme/README.md)
+[Oynatıcıyı aç](http://127.0.0.1:8765/reader/player/?id=p03_vaswani2017) · [Önceki kayıtları aç](http://127.0.0.1:8765/reader/player/?original=1&id=p03_vaswani2017) · [İlk inceleme ve dinleme deneyi](research/README.md)
 
 - **PDF sayfası** özgün düzeni gösterir. **Akıcı metin** seçilebilir, yazı boyutu ayarlanabilir. Ses zamanına bağlı bir kelimeye tıklamak o noktadan dinlemeyi başlatır. Tabloların yerleşimi ve karmaşık formüller için PDF görünümünü kullan.
 - **Takip et** kapalıysa sayfalar ses konumunu değiştirmeden gezilir. **Okunan yere dön** takibi yeniden açar. **Yalnız ses** sayfayı gizler. Hız ve dinleme konumu her kitap ve makale için bu tarayıcıda saklanır.
@@ -140,17 +140,17 @@ Bölüm kimlikleri `output\chapters.json` içindedir: `introduction`, `ch01` …
 
 ## PDF’den otomatik özet
 
-**OzetIzle.cmd** dosyasına çift tıkla ve pencereyi açık tut. Metin katmanı olan İngilizce makaleleri `sources` klasörüne koy. Hazır mesajı gelince açık oynatıcıyı yenile. Özet yazmana, dosyayı belirli bir kalıba göre adlandırmana veya kaynak paragrafı seçmene gerek yok.
+**scripts\watch-summaries.cmd** dosyasına çift tıkla ve pencereyi açık tut. Metin katmanı olan İngilizce makaleleri `sources` klasörüne koy. Hazır mesajı gelince açık oynatıcıyı yenile. Özet yazmana, dosyayı belirli bir kalıba göre adlandırmana veya kaynak paragrafı seçmene gerek yok.
 
-Bir defada bütün kütüphaneyi işlemek için **Ozetle.cmd** dosyasına çift tıkla. Yeni makaleler önce işlenir. Kalan kitap bölümleri ve makaleler için güncel sonuçlar atlanır. Biten yeni dosyalar kütüphaneye eklenir.
+Bir defada bütün kütüphaneyi işlemek için **scripts\summarize.cmd** dosyasına çift tıkla. Yeni makaleler önce işlenir. Kalan kitap bölümleri ve makaleler için güncel sonuçlar atlanır. Biten yeni dosyalar kütüphaneye eklenir.
 
-**Özeti oku → Kısa özet** ana fikirleri gösterir. **Geniş özet** bölüm sırasıyla ek ayrıntıları, soruları ve kontrolü geçen kısaltmaları ekler. Her kısaltmanın altından özgün alıntıyı açabilirsin. **Kapsam** hangi bölümlerin bağlantılı olduğunu, hangi ifadelerin yalnızca benzediğini ve nerede PDF’ye bakmak gerektiğini gösterir. **Çalış** açık uçlu soruları ve boşluk doldurma kartlarını kaynaklarıyla sunar. [Araştırma, deney ve sınırlamalar](inceleme/kapsam.md)
+**Özeti oku → Kısa özet** ana fikirleri gösterir. **Geniş özet** bölüm sırasıyla ek ayrıntıları, soruları ve kontrolü geçen kısaltmaları ekler. Her kısaltmanın altından özgün alıntıyı açabilirsin. **Kapsam** hangi bölümlerin bağlantılı olduğunu, hangi ifadelerin yalnızca benzediğini ve nerede PDF’ye bakmak gerektiğini gösterir. **Çalış** açık uçlu soruları ve boşluk doldurma kartlarını kaynaklarıyla sunar. [Araştırma, deney ve sınırlamalar](research/coverage.md)
 
 ```powershell
-.\Ozetle.cmd --watch                            # yeni ve değişen makaleleri izle
-.\Ozetle.cmd --chapter p04_bayram2025           # tek makale
-.\Ozetle.cmd --library --encoders-only          # yalnızca yerel cümle seçimi ve kapsam
-.\Ozetle.cmd --papers --local                   # makalelere soru ve kısaltma da ekle
+.\scripts\summarize.cmd --watch                            # yeni ve değişen makaleleri izle
+.\scripts\summarize.cmd --chapter p04_bayram2025           # tek makale
+.\scripts\summarize.cmd --library --encoders-only          # yalnızca yerel cümle seçimi ve kapsam
+.\scripts\summarize.cmd --papers --local                   # makalelere soru ve kısaltma da ekle
 ```
 
 İzleme komutunu açık tuttuğun sürece PDF klasörü üç saniyede bir kontrol edilir. Dosya boyutu ve değiştirilme tarihi iki taramada aynı kalınca işlem başlar. Hata veren dosya değişince veya izlemeyi yeniden başlatınca tekrar denenir. `Ctrl+C` izlemeyi sonlandırır. Arka planda kalıcı bir hizmet kurulmaz. Dosya adı kimliği belirler. Ad değişirse yeni bir kayıt oluşur. Düzenlenmiş bir özetin kaynak konumları artık PDF ile uyuşmuyorsa işlem o dosya için durur.
@@ -171,7 +171,7 @@ $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 
 ## Ayrı sürüm ve ses
 
-`Ozetle.cmd` işlemcide çalışır ve sonuçları `output/updated` altına yazar. Oynatıcı bu klasörün `library.json` dizinini öncelikli kullanır. `?original=1` eski sürümü açar. Önceden düzenlenmiş veya ses zamanları eklenmiş kısa özetler korunur. Üretilmiş eski alıntı özetleri ilk değişiklikte `summary.baseline.json` olarak saklanır. `--force` kapsamı yeniden hesaplar, düzenlenmiş kısa özeti korur.
+`scripts\summarize.cmd` işlemcide çalışır ve sonuçları `output/updated` altına yazar. Oynatıcı bu klasörün `library.json` dizinini öncelikli kullanır. `?original=1` eski sürümü açar. Önceden düzenlenmiş veya ses zamanları eklenmiş kısa özetler korunur. Üretilmiş eski alıntı özetleri ilk değişiklikte `summary.baseline.json` olarak saklanır. `--force` kapsamı yeniden hesaplar, düzenlenmiş kısa özeti korur.
 
 Ana kayıtla birlikte kaynaklı özeti oluşturmak ve ayrıca kısa özeti seslendirmek için aşağıdaki komutlar kullanılabilir. Ses üretimi mevcut TTS ve hizalama ortamlarını gerektirir. Aynı çıktı dizininde ana kayıt varsa özet onun sesini kullanır. Geniş özet okuma içindir.
 
@@ -182,7 +182,7 @@ $env:STRUDY_OUTPUT = Join-Path (Get-Location) 'output\updated'
 & $py reader\summarize.py --chapter p03_vaswani2017 --local --audio --engine kokoro --voice af_heart
 & $py reader\library.py --levels
 & $py -m unittest discover -s reader/tests -v
-& $py reader\inceleme\kapsam_deneyi.py
+& $py reader\research\coverage_experiment.py
 Remove-Item Env:STRUDY_OUTPUT
 ```
 

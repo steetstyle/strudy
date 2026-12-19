@@ -6,7 +6,7 @@
 
 **İlk iş, PDF’deki anlamı seslendirmeye ve özete kadar korumak.** Mevcut oynatıcı kelimeleri PDF üzerinde takip ediyor, cümleye geri dönebiliyor ve özetten tam metne geçebiliyor. Bunlar iyi bir temel. En ciddi hata daha erken oluşuyor. Bir üs çıkarma işlemine dönüştüğünde, ses motoru hatalı metni kusursuz okuyabilir ve kalite kontrolü bunu başarılı sayabilir.
 
-[Sesleri kör karşılaştır ve üç örneği dinle](http://127.0.0.1:8765/reader/inceleme/dinle.html) · [Yerel HTML](dinle.html) · [Ölçüm betiği](olc.py) · [Kaynak bulma deneyi](kanit_deneyi.py)
+[Sesleri kör karşılaştır ve üç örneği dinle](http://127.0.0.1:8765/reader/research/listen.html) · [Yerel HTML](listen.html) · [Ölçüm betiği](measure.py) · [Kaynak bulma deneyi](evidence_experiment.py)
 
 | Öncelik | Değişiklik | Denemede başarı nasıl anlaşılır? |
 |---|---|---|
@@ -29,7 +29,7 @@
 
 [PDF çıkarıcı](../extract.py#L24) karakterlerin taban çizgilerini görüyor. Bu örnekte taban rakamları 206,27, üstteki eksi ve 9 ise 209,88 PDF biriminde. Aradaki 3,61 birim [birleştirme eşiğinin](../extract.py#L69) altında. Düzleşen metinde üs bilgisi kalmıyor. Ayrıca [NFKC normalleştirmesi](../textprep.py#L58) doğrudan gelen Unicode üst simgeleri de düzleştiriyor.
 
-**Yerel deneme.** [Ölçüm betiği](olc.py) iki sayfada 10 ile başlayan sayısal dizileri inceliyor. Sonraki işaretin taban çizgisi ilk rakam yüksekliğinin dörtte birinden fazla yükselmiş ve karakter yüksekliği %90’ın altına inmişse üs adayı saydım. 7. sayfadaki 10⁻⁹ ve 8. sayfadaki 14 pozitif üs yakalandı. P100 ve 100.000 içindeki dört düz rakam dizisi değişmedi. Bu iki sayfa için işe yarayan bir işaret. Başka yazı tiplerinde, dipnotlarda ve farklı tabanlarda doğrulanmalı.
+**Yerel deneme.** [Ölçüm betiği](measure.py) iki sayfada 10 ile başlayan sayısal dizileri inceliyor. Sonraki işaretin taban çizgisi ilk rakam yüksekliğinin dörtte birinden fazla yükselmiş ve karakter yüksekliği %90’ın altına inmişse üs adayı saydım. 7. sayfadaki 10⁻⁹ ve 8. sayfadaki 14 pozitif üs yakalandı. P100 ve 100.000 içindeki dört düz rakam dizisi değişmedi. Bu iki sayfa için işe yarayan bir işaret. Başka yazı tiplerinde, dipnotlarda ve farklı tabanlarda doğrulanmalı.
 
 | Girdi | Yerel deneme sonucu | Beklenen davranış |
 |---|---|---|
@@ -75,7 +75,7 @@ Mevcut `qc` kayıtlarında saklanan seslendirme metninden büyük harfli hizalam
 Mevcut [35 seslik galeride](../../output/samples/voices/index.html) tüm kısa örneklerin kayıtlı hata puanı sıfır, hızları 120–234 kelime/dk. [Karışım denemesinde](../../output/samples/mix/index.html) iki makale sesi de 201 kelime/dk olarak raporlanmış. Bu verilerden tek bir ses seçilemez. [Clark ve arkadaşları](https://www.isca-archive.org/ssw_2019/clark19_ssw.pdf) aynı malzemenin tek cümle ve paragraf değerlendirmelerinde farklı sonuçlar verebildiğini buldu.
 
 - [Altı uzun örneğin](../../output/samples/ab/index.html) bütünleşik ses düzeyini FFmpeg ile ölçtüm. Aralık −28,3 ile −23,6 LUFS. 4,7 LU fark var. Kısa iki makale sesi örneği −16,4 ve −17,8 LUFS. Kitabın 42 dosyası −23,2 ile −20,5 LUFS arasında. p03 ana kayıt ve özetin ikisi de −18,5 LUFS.
-- [Kör dinleme sayfası](dinle.html) sekiz kaydı dört çiftte sunuyor. İsimler seçimden sonra açılıyor. Kazançlar en sessiz örneğe göre yalnızca aşağı ayarlandı. Aynı katsayılarla FFmpeg’de tekrar ölçtüğümde sekiz dosya da −28,3 LUFS çıktı. Bu değer deney içindir. Kayıtlar değişmedi. Ses düzeyi ayarına izin vermeyen tarayıcılar sonucu etkileyebilir.
+- [Kör dinleme sayfası](listen.html) sekiz kaydı dört çiftte sunuyor. İsimler seçimden sonra açılıyor. Kazançlar en sessiz örneğe göre yalnızca aşağı ayarlandı. Aynı katsayılarla FFmpeg’de tekrar ölçtüğümde sekiz dosya da −28,3 LUFS çıktı. Bu değer deney içindir. Kayıtlar değişmedi. Ses düzeyi ayarına izin vermeyen tarayıcılar sonucu etkileyebilir.
 - Üretimde [bölüm](../build.py) ve [özet](../summarize.py#L361) için ortak bir son işlem kullan. AAC’ye dönüştürdükten sonra bütünleşik ses düzeyini ve gerçek tepeyi ölç. [EBU R 128](https://tech.ebu.ch/publications/r128/) ve [ITU-R BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I%21%21PDF-E.pdf) ölçüm referanslarıdır. Yerel dinleme hedefini kullanıcı ortamında seç.
 
 **Sonraki ses deneyi.** Aynı sesle cümle cümle ve paragraf halinde üretilmiş ikinci çiftten başla. Ardından aynı anlatıcıyla teknik bir pasaj, diyalog ve 5–10 dakikalık bir bölüm karşılaştır. Hız ve ses düzeyini sabit tut. Kelime atlama, sayıyı doğru duyma, doğal durak ve dinleme yorgunluğunu ayrı kaydet. Mevcut [durak kodu](../build.py#L176) sessizlik bulamadığında iki zamanın ortasına da sessizlik koyabiliyor. Bu sınırları özellikle dinle. Sayfa yalnızca kişisel karşılaştırma sağlar, toplu tercih sonucu üretmez.
@@ -111,7 +111,7 @@ Her cümle için kaynakta bulmak istediğim bir veya daha fazla paragrafı elle 
 | 03:56 | 74’te 41,0 var. Aynı ölçüm için başka değer de var | Paragraf 0, Tablo 2 ve 74 |
 | 04:08 | 81 ve 86 görev ile genel sonucu veriyor. Ayarlamanın sınırlı olduğu ifade 85’te | 85 ve 86, s. 10 |
 
-Paragraf numaraları `summary.json` içindeki sıfır tabanlı dizinlerdir. Model istemindeki P1, dizin 0’a karşılık gelir. [Deney betiğinde](kanit_deneyi.py) metin değişirse eski etiketlerle sonuç üretilmez.
+Paragraf numaraları `summary.json` içindeki sıfır tabanlı dizinlerdir. Model istemindeki P1, dizin 0’a karşılık gelir. [Deney betiğinde](evidence_experiment.py) metin değişirse eski etiketlerle sonuç üretilmez.
 
 ### Özetleme akışında önerilen değişiklikler
 
@@ -163,11 +163,11 @@ Proje kökünde PowerShell ile çalıştırılabilir.
 
 ```powershell
 $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
-& $py -X utf8 reader\inceleme\olc.py
-& $py -X utf8 reader\inceleme\olc.py --seviye
-& $py -X utf8 reader\inceleme\kanit_deneyi.py
+& $py -X utf8 reader\research\measure.py
+& $py -X utf8 reader\research\measure.py --seviye
+& $py -X utf8 reader\research\evidence_experiment.py
 ```
 
 İlk komut kayıtlı JSON verilerini ve iki PDF sayfasının karakter konumlarını denetler. İkinci komut ek olarak tüm seslerin düzeyini FFmpeg ile ölçer. Üçüncü komut mevcut MiniLM önbelleğini çevrimdışı ve CPU üzerinde kullanır. Kaynak bulma testinde sayılar sırasıyla cümle, hedefler, kayıtlı bağlar, benzerlikte ilk üç, terim kapsamı ve eşit bağlantı sayılı sonuçtur.
 
-Dinleme sayfası mevcut yerel sunucuda açılır. Sunucu kapalıysa `& $py reader\serve.py` ile başlatılabilir. [HTML dosyası](dinle.html) aynı proje dizin yapısıyla doğrudan da açılabilir. Sayfadaki düzeyler ve kesit zamanları ölçülen sürüme bağlıdır. Sesler yeniden üretilirse bunları yeniden ölçmek gerekir.
+Dinleme sayfası mevcut yerel sunucuda açılır. Sunucu kapalıysa `& $py reader\serve.py` ile başlatılabilir. [HTML dosyası](listen.html) aynı proje dizin yapısıyla doğrudan da açılabilir. Sayfadaki düzeyler ve kesit zamanları ölçülen sürüme bağlıdır. Sesler yeniden üretilirse bunları yeniden ölçmek gerekir.

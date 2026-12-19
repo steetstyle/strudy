@@ -1,6 +1,6 @@
 # Derin dinleme ve yerel üretim deneyi
 
-[15 Aralık güncellemesi · Geniş özeti tekrar denetleme, Akıcı dinle ve güncel ölçümler](tamamlama.md). Aşağıdaki sayılar önceki sürüme aittir.
+[15 Aralık güncellemesi · Geniş özeti tekrar denetleme, Akıcı dinle ve güncel ölçümler](completion.md). Aşağıdaki sayılar önceki sürüme aittir.
 
 14 Aralık 2026 · [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) · [Huang örneği](http://127.0.0.1:8766/reader/player/listen.html?id=p09_huang2024&edition=deep) · [Ses uyarıları](http://127.0.0.1:8766/output/updated/quality.html)
 
@@ -41,7 +41,7 @@ Derin kayıtlarda 590 cümle geçişinin en kısa sessizliği 450 ms, 283 pasaj 
 
 İlk dinlemede bir model adının ve Romen rakamlı iki seçeneğin anlaşılması güçtü. Kısaltma, sayı aralığı ve seçenek okunuşlarını değiştirip sesleri yeniden oluşturduk. Parçalanmış model numaraları, yanlış karakterler ve metne karışmış başlıklar için ek filtreler uygulandı. Tanıyıcının birleşik sözcükleri ayrı yazması gibi belirli yazım farkları uyarı sayısını etkiliyor. Örneğin “anyone” ve “any one” ayrımı tek başına sayı hatası sayılmıyor. Tanınan ham kelimeler ve karakter puanı korunuyor. Tam kayıt ve kısa özette 69 öncelikli ve 193 diğer uyarı kaldı. Bu sayılar insanın duyduğu hata sayısı olarak yorumlanmamalı.
 
-**Kapsam.** Otomatik geniş özette 101 alıntının yanında 66 önceki ve 39 sonraki cümle görünür oldu. 459 ana metin grubunun hepsinde, 69 ek grubunun 53’ünde en az bir bağlantı var. 16 ek için PDF kontrolü gerekiyor. Önceki [40 maddelik geliştirme ölçümünde](kapsam.md) otomatik geniş özet 33/40, beş düzenlenmiş metni içeren görünüm 38/40 düzeyinde kaldı. Yeni bağlam satırları bu tek cümle ölçütüne eklenmedi.
+**Kapsam.** Otomatik geniş özette 101 alıntının yanında 66 önceki ve 39 sonraki cümle görünür oldu. 459 ana metin grubunun hepsinde, 69 ek grubunun 53’ünde en az bir bağlantı var. 16 ek için PDF kontrolü gerekiyor. Önceki [40 maddelik geliştirme ölçümünde](coverage.md) otomatik geniş özet 33/40, beş düzenlenmiş metni içeren görünüm 38/40 düzeyinde kaldı. Yeni bağlam satırları bu tek cümle ölçütüne eklenmedi.
 
 Aynı denetimde dinleme sürümleri için beklenen paragraftan herhangi bir cümle seçilen madde sayısı 11’den 14’e, beklenen ifadeleri tek cümlede bulunduran madde sayısı 10’dan 11’e çıktı. Uzun sürüm daha uzun olduğu için bu karşılaştırmadan tek başına seçim kalitesi sonucu çıkmaz. Derin dinleme dışında kalan 1.035 ana metin alıntısına oynatıcıdaki listeden ulaşılabiliyor. Hepsi sayfaya bağlı. 999'unda bir sonraki paragrafın zamanından yararlanarak tam kayıt önizlemesi sunuluyor. Süre, cümlenin ortasından kesilmemesi için paragraf başından itibaren hesaplanır ve sonraki başlığı da içerebilir.
 
@@ -51,10 +51,10 @@ Aynı denetimde dinleme sürümleri için beklenen paragraftan herhangi bir cüm
 
 ```powershell
 $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
-.\TumunuUret.cmd --verify --gate
+.\produce-all.cmd --verify --gate
 & $py -m unittest discover -s reader/tests -q
-& $py reader/inceleme/akicilik.py
-& $py reader/inceleme/kapsam_deneyi.py
+& $py reader/research/fluency.py
+& $py reader/research/coverage_experiment.py
 & $py reader/tests/sample_paper.py
 ```
 

@@ -12,7 +12,7 @@ import local_summary as ls
 import passages
 import quality
 from common import read_json
-from inceleme.akicilik import gap_ms
+from research.fluency import gap_ms
 
 
 class SourceRules(unittest.TestCase):

@@ -11,9 +11,9 @@
 | Otomatik kısa özet | 25/40 | 25/40 |
 | Beş düzenlenmiş kaydı içeren kısa görünüm | 26/40 | 26/40 |
 
-[Deneyde](kapsam_deneyi.py) bir madde için beklenen kaynak paragrafının ve aranan ifadelerin tek bir görünür kayıtta bulunması gerekiyor. [40 soruyu](../tests/coverage_reference.json) ve puanlama betiğini değiştirmedik. Bu örnekleri geliştirirken incelediğimiz için sonuç, yeni bir PDF'de eksiksiz özet garantisi vermez. Eş anlamlı ifadeler, koşullar ve çelişkiler elle de incelenmeli.
+[Deneyde](coverage_experiment.py) bir madde için beklenen kaynak paragrafının ve aranan ifadelerin tek bir görünür kayıtta bulunması gerekiyor. [40 soruyu](../tests/coverage_reference.json) ve puanlama betiğini değiştirmedik. Bu örnekleri geliştirirken incelediğimiz için sonuç, yeni bir PDF'de eksiksiz özet garantisi vermez. Eş anlamlı ifadeler, koşullar ve çelişkiler elle de incelenmeli.
 
-[Baştan üretim deneyi](yeniden_ozetle.py) 11 makale ve bir kitap bölümünün yalnızca çıkarılmış metnini ayrı bir klasöre kopyalıyor. Eski özetler ve ölçüm soruları olmadan yerel seçimi, yazımı ve denetimi çalıştırıyor. Kurulu modeller ve aynı girdiye ait yerel Qwen yanıt önbelleği kullanılabiliyor. Değerlendirme girdileri üretim bittikten sonra açılıyor. Bu koşulda da otomatik geniş özet 40/40, kısa özet 25/40 aldı.
+[Baştan üretim deneyi](resummarize.py) 11 makale ve bir kitap bölümünün yalnızca çıkarılmış metnini ayrı bir klasöre kopyalıyor. Eski özetler ve ölçüm soruları olmadan yerel seçimi, yazımı ve denetimi çalıştırıyor. Kurulu modeller ve aynı girdiye ait yerel Qwen yanıt önbelleği kullanılabiliyor. Değerlendirme girdileri üretim bittikten sonra açılıyor. Bu koşulda da otomatik geniş özet 40/40, kısa özet 25/40 aldı.
 
 ## Eksikleri yerel modeller nasıl buluyor?
 
@@ -71,10 +71,10 @@ Proje dizininde PowerShell üzerinden çalıştırılabilir. Son iki komut mevcu
 ```powershell
 $python = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 $env:HF_HUB_OFFLINE = "1"
-& $python reader/inceleme/kapsam_deneyi.py
-& $python reader/inceleme/yeniden_ozetle.py
+& $python reader/research/coverage_experiment.py
+& $python reader/research/resummarize.py
 & $python -m unittest discover -s reader/tests -q
 & $python reader/tests/sample_paper.py
-.\TumunuUret.cmd --verify --gate
-& $python reader/inceleme/akicilik.py
+.\scripts\produce-all.cmd --verify --gate
+& $python reader/research/fluency.py
 ```

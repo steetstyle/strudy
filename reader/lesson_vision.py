@@ -46,7 +46,7 @@ class Clip:
 
 @contextmanager
 def ocr():
-    cmd=['powershell.exe','-NoProfile','-NonInteractive','-File',str(Path(__file__).with_name('lesson_ocr.ps1'))]
+    cmd=['powershell.exe','-NoProfile','-NonInteractive','-File',str(Path(__file__).resolve().parent.parent/'scripts'/'lesson-ocr.ps1')]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
         def read(image):
             buf=io.BytesIO()

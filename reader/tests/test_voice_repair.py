@@ -11,7 +11,7 @@ import listen
 import quality
 import topics
 import voice_repair as repair
-from inceleme import ses_kaniti
+from research import audio_evidence
 
 
 def sentence(text, **fields):
@@ -88,10 +88,10 @@ class VoiceRepair(unittest.TestCase):
         def alert(i):
             return {"doc":dict(alerts=[dict(index=i,flags=["numbers"])])}
         with (patch.object(repair, "read_json", side_effect=[[{"id":"doc"}],plan,None]),
-              patch.object(repair, "Aligner"), patch.object(ses_kaniti, "release", return_value=alert(0)),
+              patch.object(repair, "Aligner"), patch.object(audio_evidence, "release", return_value=alert(0)),
               patch.object(repair, "choose",return_value={"doc"}) as choose,
               patch.object(repair, "render"), patch.object(repair, "combine"),
-              patch.object(ses_kaniti, "review",return_value=alert(1)),
+              patch.object(audio_evidence, "review",return_value=alert(1)),
               patch.object(repair, "promote") as promote):
             repair.repair(cpu=True, rounds=2)
             self.assertEqual(choose.call_count,2)
@@ -100,4 +100,4 @@ class VoiceRepair(unittest.TestCase):
     def test_unfinished_clip_always_blocks_publication(self):
         for reason in ("ending", "repeat"):
             with self.assertRaises(ValueError):
-                ses_kaniti.require_complete("doc", {"alerts":[dict(index=0,flags=[reason])]})
+                audio_evidence.require_complete("doc", {"alerts":[dict(index=0,flags=[reason])]})

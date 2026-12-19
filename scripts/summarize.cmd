@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "STRUDY_OUTPUT=%~dp0output\updated"
+set "STRUDY_OUTPUT=%~dp0..\output\updated"
 set "HF_HUB_OFFLINE=1"
 set "PYTHONUTF8=1"
 set "TOKENIZERS_PARALLELISM=false"
@@ -14,7 +14,7 @@ if not exist "%PY%" (
   exit /b 1
 )
 if "%~1"=="" (
-  "%PY%" "%~dp0reader\summarize.py" --library --local
+  "%PY%" "%~dp0..\reader\summarize.py" --library --local
   if errorlevel 1 (
     pause
     exit /b 1
@@ -22,5 +22,5 @@ if "%~1"=="" (
   echo Ozetler hazir. Acik oynaticiyi yenileyin.
   pause
 ) else (
-  "%PY%" "%~dp0reader\summarize.py" %*
+  "%PY%" "%~dp0..\reader\summarize.py" %*
 )

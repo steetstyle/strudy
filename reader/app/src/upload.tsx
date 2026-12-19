@@ -22,7 +22,7 @@ function message(done: Uploaded & { title?: string; abs?: string }): Result {
   const link = done.abs;
   return done.watching
     ? { tone: "neutral", text: `${what} İşlenmesi birkaç dakika sürer. Hazır olunca kütüphanede görünür.`, link }
-    : { tone: "warning", text: `${what} İşlemek için Strudy.cmd ile yeni PDF izlemeyi aç.`, link };
+    : { tone: "warning", text: `${what} İşlemek için scripts/strudy.cmd ile yeni PDF izlemeyi aç.`, link };
 }
 
 /** Yalnızca sunucu bu istemciden eklemeye izin veriyorsa görünür (yerel mod, bu bilgisayar). */

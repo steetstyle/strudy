@@ -4,7 +4,7 @@
 
 [Örnek kaydı dinle](http://127.0.0.1:8766/reader/player/listen.html?id=p03_vaswani2017) · [Kütüphane](http://127.0.0.1:8766/reader/player/library.html) · [İşaretlenen parçalar](http://127.0.0.1:8766/output/updated/quality.html) · [Ölçüm verisi](../../output/updated/listening_review.json)
 
-**Güncelleme** · [Kısa özetin tamamını okuyan sürüm ve yeni ölçümler](tamamlama.md). Aşağıdaki sayılar ilk pasaj seçicisine aittir.
+**Güncelleme** · [Kısa özetin tamamını okuyan sürüm ve yeni ölçümler](completion.md). Aşağıdaki sayılar ilk pasaj seçicisine aittir.
 
 ## İlk sürümdeki seçimler
 
@@ -56,7 +56,7 @@ Sesler baştan sona 16 kHz tek kanala çözüldü. Her 10 ms pencere için ortal
 
 Vaswani makalesinin 5.3 bölümünde denklemi takip eden açıklama ile adım sayısı aynı kaynak paragrafından gösteriliyor. Wei makalesindeki dört soru, örnek istem listesiyle karıştırıldığı için daha önce atlanıyordu. Koşul, ihtimal ya da karşılaştırma yönü kaybolabilecek 11 kısaltma yerine alıntı gösteriliyor. 16 ek grup için PDF kontrolü gerekiyor. Kısa otomatik sürümde 458/459 ana metin grubu temsil ediliyor. Akıcı dinleme seçilmiş pasajlar sunduğu için geniş özetin kapsam sayıları ona uygulanamaz.
 
-[Önceki deneyin ölçütleri ve 40 madde](kapsam.md) geçerli. Eşleşme için beklenen sözcüklerin tek cümlede ve belirli paragrafla bağlantılı bulunması gerekiyor. Aynı bilgiyi eş anlamlı sözcüklerle veren cümleler de kaçabilir. Bu kontrol farklı belgelerdeki doğruluk olasılığını göstermez.
+[Önceki deneyin ölçütleri ve 40 madde](coverage.md) geçerli. Eşleşme için beklenen sözcüklerin tek cümlede ve belirli paragrafla bağlantılı bulunması gerekiyor. Aynı bilgiyi eş anlamlı sözcüklerle veren cümleler de kaçabilir. Bu kontrol farklı belgelerdeki doğruluk olasılığını göstermez.
 
 ## Yeniden ölçme
 
@@ -64,10 +64,10 @@ Proje kökünde çalıştırılabilir.
 
 ```powershell
 $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
-.\TumunuUret.cmd --verify
+.\produce-all.cmd --verify
 & $py -m unittest discover -s reader/tests -q
-& $py reader/inceleme/akicilik.py
-& $py reader/inceleme/kapsam_deneyi.py
+& $py reader/research/fluency.py
+& $py reader/research/coverage_experiment.py
 ```
 
 Ölçüm betiği kaynak metni, cümle zamanlarını ve çözülen sesleri karşılaştırır. Yeni cümleler için kaynak eşleşmesi eksikse veya iki kayıt arasında 300 ms altına düşen sessizlik bulunursa hata verir. Hız, devam noktası, kayıt türü, kaynak bağlantısı ve işaretler tarayıcıda ayrıca denendi. Yerel sunucu üzerinden 212 medya dosyasının her birinin ortasından okunan 64 bayt diskteki karşılığıyla eşleşti.

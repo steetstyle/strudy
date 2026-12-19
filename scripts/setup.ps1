@@ -1,7 +1,7 @@
 ﻿# Recreates the local environments under $env:USERPROFILE\.strudy (outside OneDrive).
 # Needs: uv (https://docs.astral.sh/uv/), git, an NVIDIA GPU with a recent driver.
 # Kurulu ortamlar atlanır. Bir ortamı yeniden kurmak için klasörünü sil ve tekrar çalıştır.
-# Genellikle doğrudan değil, proje kökündeki Strudy.cmd üzerinden çalışır.
+# Genellikle doğrudan değil, scripts/strudy.cmd üzerinden çalışır.
 param([string[]]$Only)
 $ErrorActionPreference = "Stop"
 $H = if ($env:STRUDY_HOME) { $env:STRUDY_HOME } else { Join-Path $env:USERPROFILE ".strudy" }

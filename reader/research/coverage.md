@@ -1,6 +1,6 @@
 # Yerel özetleme ve kapsam deneyi
 
-13 Aralık 2026 · [Oynatıcıda otomatik hazırlanan bir makaleyi aç](http://127.0.0.1:8766/reader/player/?id=p05_shi2022) · [Kullanım](../README.md) · [Ölçümü tekrarla](kapsam_deneyi.py)
+13 Aralık 2026 · [Oynatıcıda otomatik hazırlanan bir makaleyi aç](http://127.0.0.1:8766/reader/player/?id=p05_shi2022) · [Kullanım](../README.md) · [Ölçümü tekrarla](coverage_experiment.py)
 
 ## Hangi bilginin atlandığını nasıl anlarız?
 
@@ -31,13 +31,13 @@ Kütüphanenin 11 makalesi ile 42 kitap kaydı işlendi. Ana metinde 459 bölüm
 
 ## Tam otomatik üretim
 
-Bu bölüm ilk toplu çalıştırmayı gösterir. 14 Aralık güncellemesinde geniş görünümde 459 ana metin grubuna ve 53 ek grubuna bağlantı sağlandı. [Güncel deney sonuçlarını aç](dinleme.md).
+Bu bölüm ilk toplu çalıştırmayı gösterir. 14 Aralık güncellemesinde geniş görünümde 459 ana metin grubuna ve 53 ek grubuna bağlantı sağlandı. [Güncel deney sonuçlarını aç](listening.md).
 
 İkinci çalıştırmada 53 kaydın tamamı yerel kodlayıcılar, Qwen ve DeBERTa ile işlendi. 418 açık uçlu soru, 451 boşluk doldurma kartı ve denetimlerden geçen 97 kısaltma var. Kısa otomatik özetlerde toplam 26.288 kelime bulunuyor. Geniş görünümde saptanan 459 ana metin grubunun 458’inde ve 69 ek grubunun 49’unda bağlantı var. Vaswani ve arkadaşlarının makalesindeki 5.3 Optimizer bölümü ile 20 ek otomatik sürümde PDF kontrolü gerektiriyor. İlk deneyde düzenlenmiş metnin verdiği ek bağlantı sayesinde bir ana metin grubu daha temsil ediliyordu.
 
 ### İlk sürümde 40 bilgi için karşılaştırma
 
-Sonraki sürümde otomatik geniş özet ve oynatıcı görünümü aynı geliştirme kümesinde **40/40** aldı. [İkinci tarama, temiz dizinde tekrar üretim ve sınırlar](tamamlama.md)
+Sonraki sürümde otomatik geniş özet ve oynatıcı görünümü aynı geliştirme kümesinde **40/40** aldı. [İkinci tarama, temiz dizinde tekrar üretim ve sınırlar](completion.md)
 
 | Ölçülen sürüm | Kısa | Geniş |
 |---|---:|---:|
@@ -56,7 +56,7 @@ Bir madde sayılabilmek için gösterilen tek cümlenin beklenen paragrafı kayn
 ```powershell
 $py = "$env:USERPROFILE\.strudy\main\Scripts\python.exe"
 & $py reader\setup_summary.py --check
-& $py reader\inceleme\kapsam_deneyi.py
+& $py reader\research\coverage_experiment.py
 & $py -m unittest discover -s reader/tests -v
 ```
 

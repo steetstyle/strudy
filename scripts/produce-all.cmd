@@ -13,7 +13,7 @@ if not exist "%PY%" (
   pause
   exit /b 1
 )
-"%PY%" -u "%~dp0reader\produce.py" %*
+"%PY%" -u "%~dp0..\reader\produce.py" %*
 set "RESULT=%ERRORLEVEL%"
 if not "%RESULT%"=="0" echo Islem tamamlanamadi. Yukaridaki kaydi kontrol edin.
 if "%RESULT%"=="0" if /i not "%~1"=="--stop" if /i not "%~1"=="--watch" echo Tum kayitlar dogrulandi.

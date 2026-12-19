@@ -1,13 +1,13 @@
 ﻿# Strudy tek adımda: eksik araçları, ortamları, modelleri ve uygulamayı kurar, sonra her şeyi başlatır.
-# Proje kökündeki Strudy.cmd bu dosyayı çalıştırır.
-#   Strudy.cmd            kur (eksikse) + sunucu + tarayıcı + yeni PDF izleyici
-#   Strudy.cmd -Denetle   hiçbir şey kurmadan neyin eksik olduğunu göster
-#   Strudy.cmd -Kur       yalnızca kur, başlatma
+# scripts/strudy.cmd bu dosyayı çalıştırır.
+#   scripts/strudy.cmd            kur (eksikse) + sunucu + tarayıcı + yeni PDF izleyici
+#   scripts/strudy.cmd -Denetle   hiçbir şey kurmadan neyin eksik olduğunu göster
+#   scripts/strudy.cmd -Kur       yalnızca kur, başlatma
 # Model seçimi proje kökündeki .env dosyasındadır (bkz. .env.example).
 param([switch]$Denetle, [switch]$Kur)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
-$Reader = $PSScriptRoot
+$Reader = Join-Path $Root "reader"
 $missing = New-Object System.Collections.Generic.List[string]
 
 function Say([string]$text, [string]$color = "Gray") { Write-Host $text -ForegroundColor $color }
@@ -53,7 +53,7 @@ function Install-Tool([string]$command, [string]$id, [string]$why) {
   winget install --id $id -e --source winget
   if ($LASTEXITCODE) { throw "$command kurulamadı (winget çıkış kodu $LASTEXITCODE)." }
   Update-Path
-  if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "$command kuruldu ama bulunamadı. Pencereyi kapatıp Strudy.cmd'yi tekrar çalıştır." }
+  if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "$command kuruldu ama bulunamadı. Pencereyi kapatıp scripts/strudy.cmd'yi tekrar çalıştır." }
 }
 
 function Find-Node {
@@ -96,7 +96,7 @@ if ($todo) {
   else {
     Assert-Space $H (7 * $todo.Count) ("ortamlar: " + ($todo -join ", "))
     Push-Location
-    try { & (Join-Path $Reader "setup.ps1") -Only $todo } finally { Pop-Location }
+    try { & (Join-Path $PSScriptRoot "setup.ps1") -Only $todo } finally { Pop-Location }
   }
 }
 $Py = Join-Path $H "main\Scripts\python.exe"
@@ -138,7 +138,7 @@ else {
 }
 
 if ($Denetle) {
-  if ($missing.Count) { Say "`nEksik: $($missing -join ', '). Kurmak için Strudy.cmd'yi çalıştır." Yellow; exit 1 }
+  if ($missing.Count) { Say "`nEksik: $($missing -join ', '). Kurmak için scripts/strudy.cmd'yi çalıştır." Yellow; exit 1 }
   Say "`nHer şey hazır." Green; exit 0
 }
 if ($Kur) { Say "`nKurulum tamam." Green; exit 0 }
@@ -154,7 +154,7 @@ else {
     $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listen.OwningProcess)"
     if ($owner.CommandLine -notmatch 'serve\.py') { throw "Port $Port başka bir program tarafından kullanılıyor: $($owner.CommandLine)" }
     Say "Port $Port'da eski bir Strudy sunucusu açık (süreç $($owner.ProcessId)). Yeni sürüm için kapatılması gerekiyor." Yellow
-    if ((Read-Host "Kapatılsın mı? [E/h]") -notmatch '^\s*(e|evet|y|yes)?\s*$') { throw "Port $Port dolu. Eski sunucuyu kapatıp Strudy.cmd'yi tekrar çalıştır." }
+    if ((Read-Host "Kapatılsın mı? [E/h]") -notmatch '^\s*(e|evet|y|yes)?\s*$') { throw "Port $Port dolu. Eski sunucuyu kapatıp scripts/strudy.cmd'yi tekrar çalıştır." }
     $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)" -ErrorAction SilentlyContinue
     if ($parent -and $parent.CommandLine -match 'serve\.py') { Stop-Tree $parent.ProcessId }
     Stop-Tree $owner.ProcessId
@@ -173,7 +173,7 @@ try {
     if ($server) { $server.WaitForExit() } else { while ($true) { Start-Sleep 3600 } }
   } else {
     Say "sources klasörüne kopyalanan yeni PDF'ler otomatik işlenir. Kapatmak için Ctrl+C."
-    & (Join-Path $Root "TumunuUret.cmd") --watch
+    & (Join-Path $PSScriptRoot "produce-all.cmd") --watch
   }
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Tree $server.Id; Say "Sunucu kapatıldı." }

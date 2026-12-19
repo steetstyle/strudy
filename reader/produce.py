@@ -17,7 +17,7 @@ STEPS=["Yerel özet","Seslendirme","Kelime hizalama","Ses birleştirme","Video",
 LABELS={"summarize.py":"Yerel özet","fill_voice_cache.py":"Seslendirme","align_library.py":"Kelime hizalama",
         "assemble_library.py":"Ses birleştirme","topics.py":"Kapsamlı özet","book_summary.py":"Kitap özeti",
         "voice_repair.py":"Ses onarımı","listen_checks.py":"Son denetim","local_checks.py":"Son denetim",
-        "inceleme/ses_kaniti.py":"Son denetim"}
+        "research/audio_evidence.py":"Son denetim"}
 
 
 HISTORY=[]
@@ -99,7 +99,7 @@ def main():
         run("topics.py","--verify")
         run("book_summary.py","--verify")
         if args.gate:
-            run("inceleme/ses_kaniti.py","--release",*(["--cpu"] if args.cpu else []))
+            run("research/audio_evidence.py","--release",*(["--cpu"] if args.cpu else []))
             run("listen_checks.py")
             run("local_checks.py")
         return

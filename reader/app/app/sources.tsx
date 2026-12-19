@@ -112,7 +112,7 @@ function Row({ item, watching, retry }: { item: Source; watching: boolean; retry
           {item.since ? <Text variant="caption">{"Toplam " + since(item.since)}</Text> : null}
         </View>
       )}
-      {item.state === "queued" && !watching && <Text variant="caption">İzleyici kapalı. Strudy.cmd ile açınca işlenir.</Text>}
+      {item.state === "queued" && !watching && <Text variant="caption">İzleyici kapalı. scripts/strudy.cmd ile açınca işlenir.</Text>}
       {(item.state === "failed" || item.state === "retrying") && item.detail ? (
         <Notice tone={item.state === "failed" ? "negative" : "warning"}>{`Deneme ${item.attempts}/3 · ${item.detail}`}</Notice>
       ) : null}
@@ -188,7 +188,7 @@ export default function SourcesScreen() {
                 <Notice tone={data.watching ? "neutral" : "warning"}>
                   {data.watching
                     ? "Yeni PDF izleyicisi açık. Eklenen dosyalar sırayla işlenir, bu sayfa kendiliğinden yenilenir."
-                    : "Yeni PDF izleyicisi kapalı. İşlemek için Strudy.cmd'yi çalıştır."}
+                    : "Yeni PDF izleyicisi kapalı. İşlemek için scripts/strudy.cmd'yi çalıştır."}
                 </Notice>
               )}
               {counts.length > 0 && <Text variant="caption">{counts.map(([s, n]) => `${n} ${LABEL[s][0].toLocaleLowerCase("tr-TR")}`).join(" · ")}</Text>}

@@ -15,7 +15,7 @@ import topics
 from align import Aligner
 from common import read_json, write_json
 from engines.gpu_queue import gpu_slot
-from inceleme import ses_kaniti
+from research import audio_evidence
 
 ROOT = topics.ROOT
 SPEEDS = listen.SPEEDS + narration.EXTRA_SPEEDS
@@ -177,7 +177,7 @@ def promote(rows, originals, plans, reports, book):
 
 def repair(cpu=False, rounds=3):
     rows = read_json(ROOT/"media.json")
-    reports = ses_kaniti.release(cpu, diagnose=True)
+    reports = audio_evidence.release(cpu, diagnose=True)
     originals = {r["id"]: read_json(ROOT/r["id"]/"topics.json") for r in rows}
     issues = problems(originals, reports)
     if not issues:
@@ -199,7 +199,7 @@ def repair(cpu=False, rounds=3):
             continue
         render(rows, plans, changed, model)
         book = combine(plans, changed, book)
-        checks = ses_kaniti.review(book, plans=plans, model=model, diagnose=True)
+        checks = audio_evidence.review(book, plans=plans, model=model, diagnose=True)
         issues = problems(plans, checks)
         print(f"{n+1}. dinleme · {len(issues)} uyarı", flush=True)
         # Never trade a new fault elsewhere for a lower total.
@@ -209,7 +209,7 @@ def repair(cpu=False, rounds=3):
         if not issues:
             break
     for key, report in (accepted[1] if accepted else reports).items():
-        ses_kaniti.require_complete(key, report)
+        audio_evidence.require_complete(key, report)
     if accepted:
         promote(rows, originals, *accepted)
     if best:
