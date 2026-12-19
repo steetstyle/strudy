@@ -1,0 +1,14 @@
+# Derleme bağlamına yalnızca sunucu dosyaları ve uygulama kaynağı girer.
+*
+!reader/serve.py
+!reader/api.py
+!reader/config.py
+!reader/app/
+reader/app/node_modules
+reader/app/.kit
+reader/app/.expo
+reader/app/dist
+reader/app/web-build
+reader/app/ios
+reader/app/android
+reader/app/.env*

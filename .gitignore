@@ -33,6 +33,7 @@ reader/ui/.kit/
 # Gizli bilgiler
 .env
 .env.*
+!.env.example
 *.key
 *.pem
 

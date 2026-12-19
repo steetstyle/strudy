@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Strudy",
+    "slug": "strudy",
+    "scheme": "strudy",
+    "version": "2.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.strudy.reader",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
+    },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "package": "app.strudy.reader"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Strudy",
+      "lang": "tr"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-video",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "apiUrl": ""
+    }
+  }
+}

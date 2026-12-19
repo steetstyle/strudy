@@ -1,126 +1,330 @@
-"""Local static server with HTTP Range support (browsers need it to seek in audio/video).
+"""Strudy sunucusu: API v1, HTTP Range destekli medya ve uygulamanın web derlemesi.
 
-    python reader/serve.py            # http://localhost:8765/reader/player/
+    python reader/serve.py                      # yerel mod, http://127.0.0.1:8765/
+    STRUDY_MODE=published python reader/serve.py  # yayın modu (Docker imajı bunu kullanır)
+
+Yapılandırma ortam değişkenlerinden veya proje kökündeki .env dosyasından okunur (bkz. .env.example).
+Uç noktalar ve yayın talimatları: reader/DEPLOY.md
 """
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
+import mimetypes
 import os
 import re
 import sys
 import webbrowser
-from functools import partial
 from http import HTTPStatus
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import api
+import config
+
+PROJECT = config.PROJECT
+LEGACY = PROJECT / 'reader' / 'player'
+COOKIE = 'strudy_session'
+MAX_BODY = 2048
+LOOPBACK = {'127.0.0.1', '::1', '::ffff:127.0.0.1'}
+STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+                '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+                '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.ttf': 'font/ttf',
+                '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json', '.txt': 'text/plain; charset=utf-8',
+                '.webmanifest': 'application/manifest+json'}
 
 
-class RangeHandler(SimpleHTTPRequestHandler):
-    def do_POST(self):
-        # No CORS. Only the local UI may submit bounded catalogue selections.
-        port = self.server.server_port
-        host = self.headers.get('Host')
-        if (host not in {f'127.0.0.1:{port}', f'localhost:{port}'}
-                or self.headers.get('Origin') != f'http://{host}'
-                or self.headers.get('X-Strudy') != 'studio'
-                or self.headers.get_content_type() != 'application/json'):
-            return self.send_error(403)
-        route = re.fullmatch(r'/api/studio/(catalog|inspect|draw|video|lesson|produce)', self.path)
-        if not route:
-            return self.send_error(404)
-        status = 200
-        try:
-            size = int(self.headers.get('Content-Length', '0'))
-            if not 0 < size <= 2048:
-                return self.send_error(413)
-            request = json.loads(self.rfile.read(size))
-            if not isinstance(request, dict):
-                raise ValueError()
-            from studio import studio
-            data = studio(route[1], request)
-        except BlockingIOError:
-            status, data = 409, {'error':'Another render is running. Please try again shortly.'}
-        except (KeyError, ValueError, TypeError, FileNotFoundError):
-            status, data = 422, {'error':'The recording or model output could not be read. Refresh and retry.'}
-        except Exception as exc:
-            print('Studio:', type(exc).__name__, file=sys.stderr, flush=True)
-            status, data = 503, {'error':'Generation failed. Check Ollama, the local models and FFmpeg.'}
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'Strudy/2'
+    sys_version = ''
+    settings: config.Settings  # main() veya testler sınıfa atar
+
+    # ------------------------------------------------------------ yardımcılar
+    @property
+    def s(self) -> config.Settings:
+        return self.settings
+
+    def _cors(self):
+        origin = self.headers.get('Origin')
+        if self.s.origin_allowed(origin):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Access-Control-Allow-Credentials', 'true')
+            self.send_header('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length')
+            self.send_header('Vary', 'Origin')
+
+    def _common(self, cache='no-cache'):
+        self._cors()
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Frame-Options', 'SAMEORIGIN')
+        self.send_header('Cache-Control', cache)
+
+    def _json(self, status: int, data, extra: dict[str, str] | None = None):
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
-        self.send_header('X-Strudy-Review','all-scenes-v1')
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        self.send_header('X-Strudy-Review', 'all-scenes-v1')
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self._common('no-store')
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != 'HEAD':
+            self.wfile.write(body)
 
-    def send_head(self):
-        rng = self.headers.get("Range")
-        path = self.translate_path(self.path)
-        if not rng or os.path.isdir(path) or not os.path.exists(path):
-            return super().send_head()
-        m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
-        size = os.path.getsize(path)
-        if not m:
-            self.send_error(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
-            return None
-        a, b = m.groups()
-        if a == "":
-            start, end = max(0, size - int(b)), size - 1
-        else:
-            start, end = int(a), min(int(b) if b else size - 1, size - 1)
-        if start > end or start >= size:
-            self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
-            self.send_header("Content-Range", f"bytes */{size}")
-            self.end_headers()
-            return None
-        f = open(path, "rb")
-        f.seek(start)
-        self.send_response(HTTPStatus.PARTIAL_CONTENT)
-        self.send_header("Content-Type", self.guess_type(path))
-        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-        self.send_header("Content-Length", str(end - start + 1))
-        self.send_header("Accept-Ranges", "bytes")
-        self.end_headers()
-        self._remaining = end - start + 1
-        return f
+    def _error(self, status: int, message: str):
+        self._json(status, {'error': message})
 
-    def end_headers(self):
-        if not hasattr(self, "_remaining"):
-            self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Cache-Control", "no-cache")
-        super().end_headers()
-
-    def copyfile(self, source, outputfile):
-        remaining = getattr(self, "_remaining", None)
-        if remaining is None:
-            return super().copyfile(source, outputfile)
+    def _authorized(self) -> bool:
+        token = self.s.access_token
+        if not token:
+            return True
+        header = self.headers.get('Authorization', '')
+        if header.startswith('Bearer ') and hmac.compare_digest(header[7:].strip().encode(), token.encode()):
+            return True
+        cookie = SimpleCookie()
         try:
-            while remaining > 0:
-                buf = source.read(min(256 * 1024, remaining))
-                if not buf:
-                    break
-                outputfile.write(buf)
-                remaining -= len(buf)
+            cookie.load(self.headers.get('Cookie', ''))
+        except Exception:
+            return False
+        value = cookie.get(COOKIE)
+        return bool(value) and hmac.compare_digest(value.value.encode(), self.s.session_value().encode())
+
+    def _read_body(self):
+        if self.headers.get_content_type() != 'application/json':
+            raise TypeError('content-type')
+        size = int(self.headers.get('Content-Length') or 0)
+        if not 0 < size <= MAX_BODY:
+            raise OverflowError()
+        data = json.loads(self.rfile.read(size))
+        if not isinstance(data, dict):
+            raise ValueError('body')
+        return data
+
+    def _same_origin_or_allowed(self) -> bool:
+        origin = self.headers.get('Origin')
+        if not origin:
+            return True  # Tarayıcı dışı istemciler (iOS, Android) Origin göndermez.
+        host = self.headers.get('Host', '')
+        return origin in (f'http://{host}', f'https://{host}') or self.s.origin_allowed(origin)
+
+    # ------------------------------------------------------------ dosyalar
+    def _send_file(self, path: Path, content_type: str, cache='no-cache'):
+        size = path.stat().st_size
+        start, end = 0, size - 1
+        rng = self.headers.get('Range')
+        partial = False
+        if rng:
+            m = re.fullmatch(r'bytes=(\d*)-(\d*)', rng.strip())
+            if not m or m.groups() == ('', ''):
+                return self._range_error(size)
+            a, b = m.groups()
+            if a == '':
+                start = max(0, size - int(b))
+            else:
+                start, end = int(a), min(int(b) if b else size - 1, size - 1)
+            if start > end or start >= size:
+                return self._range_error(size)
+            partial = True
+        self.send_response(HTTPStatus.PARTIAL_CONTENT if partial else HTTPStatus.OK)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(end - start + 1))
+        self.send_header('Accept-Ranges', 'bytes')
+        if partial:
+            self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self._common(cache)
+        self.end_headers()
+        if self.command == 'HEAD':
+            return
+        try:
+            with path.open('rb') as f:
+                f.seek(start)
+                remaining = end - start + 1
+                while remaining > 0:
+                    buf = f.read(min(256 * 1024, remaining))
+                    if not buf:
+                        break
+                    self.wfile.write(buf)
+                    remaining -= len(buf)
         except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
             pass
 
+    def _range_error(self, size: int):
+        self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+        self.send_header('Content-Range', f'bytes */{size}')
+        self.send_header('Content-Length', '0')
+        self._common()
+        self.end_headers()
+
+    def _static(self, root: Path, relative: str, fallback: str | None = None) -> bool:
+        parts = [p for p in relative.split('/') if p]
+        if any(p in ('.', '..') or '\\' in p or ':' in p for p in parts):
+            return False
+        path = (root / Path(*parts)).resolve() if parts else root
+        if path.is_dir():
+            path = path / 'index.html'
+        if not path.is_relative_to(root) or not path.is_file():
+            if not fallback:
+                return False
+            path = root / fallback
+            if not path.is_file():
+                return False
+        kind = STATIC_TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
+        # Expo dosya adları içerik özetini taşır. index.html her zaman yeniden doğrulanır.
+        immutable = '/_expo/static/' in path.as_posix() or '/assets/' in path.as_posix()
+        self._send_file(path, kind, 'public, max-age=31536000, immutable' if immutable and path.suffix != '.html' else 'no-cache')
+        return True
+
+    # ------------------------------------------------------------ yönlendirme
+    def do_OPTIONS(self):
+        if not self.s.origin_allowed(self.headers.get('Origin')):
+            self.send_response(HTTPStatus.FORBIDDEN)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Strudy, Range')
+        self.send_header('Access-Control-Max-Age', '600')
+        self.send_header('Content-Length', '0')
+        self._common()
+        self.end_headers()
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = unquote(urlsplit(self.path).path)
+        try:
+            if path == '/api/v1/health':
+                return self._json(200, {'ok': True, 'version': api.API_VERSION, 'mode': self.s.mode,
+                                        'generation': self.s.generation, 'auth': bool(self.s.access_token),
+                                        'authorized': self._authorized()})
+            if path.startswith('/api/') or path.startswith('/output/'):
+                if not self._authorized():
+                    return self._error(401, 'Erişim belirteci gerekli.')
+                if path.startswith('/output/'):
+                    file = api.media_path(self.s, path[len('/output/'):])
+                    if not file:
+                        return self._error(404, 'Dosya bulunamadı.')
+                    return self._send_file(file, api.MEDIA_TYPES[file.suffix.lower()])
+                return self._get_api(path)
+            if path.startswith('/reader/player/') and self.s.legacy_player:
+                if self._static(LEGACY, path[len('/reader/player/'):]):
+                    return
+                return self._error(404, 'Sayfa bulunamadı.')
+            if self.s.app_dir and self.s.app_dir.is_dir():
+                if self._static(self.s.app_dir, path, fallback='index.html'):
+                    return
+            elif path == '/' and self.s.legacy_player:
+                self.send_response(HTTPStatus.FOUND)
+                self.send_header('Location', '/reader/player/library.html')
+                self.send_header('Content-Length', '0')
+                self._common()
+                self.end_headers()
+                return
+            return self._error(404, 'Sayfa bulunamadı.')
+        except api.NotFound:
+            return self._error(404, 'Kayıt bulunamadı.')
+        except (ValueError, KeyError, TypeError):
+            return self._error(422, 'Kayıt okunamadı. Sayfayı yenileyip tekrar dene.')
+
+    def _get_api(self, path: str):
+        m = re.fullmatch(r'/api/v1/(library|review|records/([^/]+)|reading/([^/]+))', path)
+        if not m:
+            return self._error(404, 'Uç nokta bulunamadı.')
+        if m[1] == 'library':
+            return self._json(200, api.library(self.s))
+        if m[1] == 'review':
+            return self._json(200, api.review(self.s))
+        query = dict(p.split('=', 1) for p in urlsplit(self.path).query.split('&') if '=' in p)
+        if m[2]:
+            return self._json(200, api.record(self.s, m[2], query.get('edition', 'listen')))
+        return self._json(200, api.reading(self.s, m[3]))
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path == '/api/v1/session':
+            return self._session()
+        m = re.fullmatch(r'/api(?:/v1)?/studio/(\w+)', path)
+        if not m:
+            return self._error(404, 'Uç nokta bulunamadı.')
+        # Tarayıcıdan gelen istek basit bir form gönderimi olamaz: özel başlık ve JSON gerekir (CSRF koruması).
+        if self.headers.get('X-Strudy') != 'studio' or not self._same_origin_or_allowed():
+            return self._error(403, 'İstek reddedildi.')
+        if not self._authorized():
+            return self._error(401, 'Erişim belirteci gerekli.')
+        if m[1] in api.GENERATING and self.s.generation and self.client_address[0] not in LOOPBACK:
+            return self._error(403, 'Üretim yalnızca bu bilgisayardan başlatılabilir.')
+        try:
+            data = api.studio(self.s, m[1], self._read_body())
+            return self._json(200, data)
+        except OverflowError:
+            return self._error(413, 'İstek çok büyük.')
+        except api.Forbidden as exc:
+            return self._error(403, str(exc))
+        except api.NotFound:
+            return self._error(404, 'Bu kayıt için stüdyo verisi yayınlanmadı.')
+        except BlockingIOError:
+            return self._error(409, 'Başka bir üretim sürüyor. Biraz sonra tekrar dene.')
+        except (KeyError, ValueError, TypeError, FileNotFoundError):
+            return self._error(422, 'Kayıt veya model çıktısı okunamadı. Sayfayı yenileyip tekrar dene.')
+        except Exception as exc:
+            print('Studio:', type(exc).__name__, file=sys.stderr, flush=True)
+            return self._error(503, 'Üretim başarısız. Ollama, yerel modeller ve FFmpeg kurulumunu kontrol et.')
+
+    def _session(self):
+        if not self._same_origin_or_allowed():
+            return self._error(403, 'İstek reddedildi.')
+        if not self.s.access_token:
+            return self._json(200, {'ok': True})
+        try:
+            token = str(self._read_body().get('token', ''))
+        except Exception:
+            return self._error(400, 'Belirteç okunamadı.')
+        if not hmac.compare_digest(token.encode(), self.s.access_token.encode()):
+            return self._error(401, 'Belirteç geçersiz.')
+        flags = '; Secure' if self.s.cookie_secure else ''
+        cookie = f'{COOKIE}={self.s.session_value()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000{flags}'
+        return self._json(200, {'ok': True}, {'Set-Cookie': cookie})
+
+    def address_string(self):
+        if self.s.trust_proxy and self.headers.get('X-Forwarded-For'):
+            return self.headers['X-Forwarded-For'].split(',')[0].strip()
+        return super().address_string()
+
     def log_message(self, fmt, *args):
-        pass
+        if os.environ.get('STRUDY_ACCESS_LOG') == '1':
+            sys.stderr.write('%s - %s\n' % (self.address_string(), fmt % args))
+
+
+def make_server(settings: config.Settings) -> ThreadingHTTPServer:
+    handler = type('StrudyHandler', (Handler,), {'settings': settings})
+    srv = ThreadingHTTPServer((settings.host, settings.port), handler)
+    srv.daemon_threads = True
+    return srv
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--open", action="store_true", help="open the player in the default browser")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--port', type=int, help='STRUDY_PORT yerine')
+    ap.add_argument('--host', help='STRUDY_HOST yerine')
+    ap.add_argument('--open', action='store_true', help='uygulamayı varsayılan tarayıcıda aç')
     a = ap.parse_args()
-    handler = partial(RangeHandler, directory=str(ROOT))
-    handler.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".m4a": "audio/mp4", ".mp4": "video/mp4"}
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), handler)
-    url = f"http://localhost:{a.port}/reader/player/"
-    print(f"Oynatıcı: {url}  (durdurmak için Ctrl+C)", flush=True)
+    settings = config.load()
+    overrides = {k: v for k, v in (('port', a.port), ('host', a.host)) if v}
+    if overrides:
+        settings = config.Settings(**{**settings.__dict__, **overrides})
+    srv = make_server(settings)
+    host = 'localhost' if settings.host in ('127.0.0.1', '0.0.0.0') else settings.host
+    url = f'http://{host}:{settings.port}/'
+    print(f'Strudy ({settings.mode}): {url}  (durdurmak için Ctrl+C)', flush=True)
+    if not settings.access_token and settings.mode == 'published':
+        print('Uyarı: STRUDY_ACCESS_TOKEN tanımlı değil. Kayıtlar bağlantıyı bilen herkese açık.', file=sys.stderr, flush=True)
     if a.open:
         webbrowser.open(url)
     try:
@@ -129,5 +333,5 @@ def main():
         sys.exit(0)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

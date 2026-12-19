@@ -1,0 +1,42 @@
+# Strudy yayın sunucusu.
+#   docker compose up -d --build                 # yalnızca uygulama, http://SUNUCU:8765
+#   docker compose --profile tls up -d --build   # Caddy ile HTTPS (STRUDY_DOMAIN gerekli)
+# Değerler .env dosyasından okunur (bkz. .env.example). Ayrıntılar: reader/DEPLOY.md
+services:
+  strudy:
+    build: .
+    image: strudy:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      STRUDY_MODE: published
+      STRUDY_OUTPUT: /data
+      STRUDY_APP_DIR: /srv/app
+    volumes:
+      # publish.py --bundle ile hazırlanan klasör. Sunucu yalnızca okur.
+      - ${STRUDY_DATA_DIR:-./strudy-data}:/data:ro
+    ports:
+      - "${STRUDY_PUBLISH_PORT:-8765}:8765"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    profiles: [tls]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [strudy]
+    environment:
+      STRUDY_DOMAIN: ${STRUDY_DOMAIN:?STRUDY_DOMAIN tanımlanmalı}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

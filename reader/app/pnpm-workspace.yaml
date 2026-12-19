@@ -1,0 +1,6 @@
+packages:
+  - .kit/*
+
+# Yalnızca en az 7 gündür yayımda olan sürümler kurulur (tedarik zinciri güvenliği, Kit ile aynı kural).
+minimumReleaseAge: 10080
+dedupePeerDependents: true

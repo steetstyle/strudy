@@ -1,0 +1,6 @@
+# Otomatik Let's Encrypt sertifikası. Alan adının DNS kaydı bu sunucuyu göstermeli.
+# Caddy kullanılırken .env içinde STRUDY_TRUST_PROXY=1 ve STRUDY_COOKIE_SECURE=1 olmalı.
+{$STRUDY_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy strudy:8765
+}

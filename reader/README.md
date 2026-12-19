@@ -3,6 +3,12 @@
 PDF'i yerelde seslendirir. O an okunan kelimeyi PDF sayfasının üstünde vurgular; tarayıcıda
 hızı ayarlanabilir oynatıcı ve bölüm başına 1080p MP4 üretir.
 
+## Uygulama ve yayın
+
+Yeni arayüz `reader/app` altındaki React Native uygulamasıdır (iOS, Android, web). Web derlemesi varsa
+`reader\serve.py` onu http://localhost:8765/ adresinde açar, eski oynatıcı `/reader/player/` altında kalır.
+Kurulum: [app/README.md](app/README.md). Hazır çıktıları Docker ile bir sunucuda yayınlamak için: [DEPLOY.md](DEPLOY.md).
+
 ## Yerel otomatik üretim
 
 [Thinking, Fast and Slow kitabının özetini oku ve dinle](http://127.0.0.1:8766/reader/player/listen.html?id=whole) · [Kapsam deneyi ve yöntem](inceleme/konu_ozeti.md)
