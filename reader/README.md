@@ -3,6 +3,31 @@
 PDF'i yerelde seslendirir. O an okunan kelimeyi PDF sayfasının üstünde vurgular; tarayıcıda
 hızı ayarlanabilir oynatıcı ve bölüm başına 1080p MP4 üretir.
 
+## Apple Silicon ile yerel üretim
+
+Mac’te uv, FFmpeg, Swift ve MLX destekli [Ollama](https://ollama.com/download/mac) gerekir.
+Bu kurulum resmî macOS paketiyle denendi. 128 GB bellekli M5 Max için
+proje kökündeki `.env` dosyasında şu ayarlar kullanılabilir. Qwen4’ün bu MLX paketi
+yaklaşık 37 GB yer kaplar. İki görev aynı dosyaları kullanır.
+
+```dotenv
+STRUDY_TEXT_MODEL=qwen4:35b-a3b-dflash2-nvfp4
+STRUDY_VISION_MODEL=qwen4:35b-a3b-dflash2-nvfp4
+STRUDY_VOICE_ENGINE=kokoro
+STRUDY_VOICE=af_heart
+PYTORCH_ENABLE_MPS_FALLBACK=1
+```
+
+```bash
+scripts/setup-mac.sh
+~/.strudy/main/bin/python reader/check_mac.py
+```
+
+Kurulum ana Python ortamını ve Kokoro ortamını hazırlar, eksik modelleri indirir.
+Kontrol, örnek metin ve görüntülerle yerel modelleri, Apple Vision OCR’ı, ses üretimini
+ve video kodlamayı sınar. MiniLM, DeBERTa ve Wav2Vec2 için MPS, video için
+VideoToolbox seçilir. Donanım desteği bulunmazsa bu adımlar CPU kullanır.
+
 ## Tek adımda başlat
 
 Proje kökündeki **scripts/strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi kurar, hazır olanı atlar:

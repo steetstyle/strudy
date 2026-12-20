@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import os
 import subprocess
+import sys
 import time
 
 import build
@@ -12,6 +13,12 @@ from textprep import make_chunks
 
 
 def gpu_free():
+    if sys.platform == "darwin":
+        import torch
+        if not torch.backends.mps.is_available():
+            return 0
+        budget = torch.mps.recommended_max_memory() - torch.mps.driver_allocated_memory()
+        return max(0, budget // 2**20)
     out = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
                                   text=True, timeout=15)
     return int(out.splitlines()[0])
@@ -45,6 +52,9 @@ def main():
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--reverse", action="store_true")
     a = ap.parse_args()
+    if sys.platform == "darwin" and not a.cpu:
+        import torch
+        a.cpu = not torch.backends.mps.is_available() or gpu_free() < 7800
     keys = sorted(read_json(OUTPUT/"library.json")) if a.chapter is None else a.chapter
     items = tasks(keys, a.voice)
     items.update(tasks(a.full, a.voice, True))

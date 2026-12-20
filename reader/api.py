@@ -67,7 +67,7 @@ def media_path(s: Settings, relative: str) -> Path | None:
     if parts[0] == 'updated' and len(parts) > 1 and parts[1] in HIDDEN_DIRS:
         return None
     path = (s.output / Path(*parts)).resolve()
-    if not path.is_relative_to(s.output) or path.suffix.lower() not in MEDIA_TYPES or not path.is_file():
+    if not path.is_relative_to(s.output.resolve()) or path.suffix.lower() not in MEDIA_TYPES or not path.is_file():
         return None
     return path
 

@@ -156,9 +156,11 @@ def align_chunk(path, chunk, aligner):
         return CACHE / "alignment" / key.hexdigest()[:24]
     cache = result_path(aligner.device)
     if not cache.exists() and getattr(aligner, "share_cache", False):
-        other = result_path("cuda" if aligner.device == "cpu" else "cpu")
-        if other.is_file():
-            cache = other
+        for device in ("cpu", "cuda", "mps"):
+            other = result_path(device)
+            if other.is_file():
+                cache = other
+                break
     if cache.exists():
         result = read_json(cache)
         result["spans"] = [span or (math.nan, math.nan) for span in result["spans"]]

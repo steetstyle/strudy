@@ -243,7 +243,7 @@ def main(jobs_path: str):
     for it in todo:
         if jobs.get("reserve_gpu_mb"):
             import torch
-            if torch.cuda.mem_get_info()[0] < jobs["reserve_gpu_mb"] * 1024**2:
+            if torch.cuda.is_available() and torch.cuda.mem_get_info()[0] < jobs["reserve_gpu_mb"] * 1024**2:
                 print("Mevcut GPU işi için bellek ayrıldı.", flush=True)
                 return
         if Path(it["out"]).is_file():

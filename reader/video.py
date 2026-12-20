@@ -4,7 +4,7 @@
     python reader/video.py ch01 --speed 1.25  # faster narration, pitch kept (ffmpeg atempo)
 
 Frames are piped raw into ffmpeg (no temporary images on disk). Uses the GPU encoder
-(h264_nvenc) when available, otherwise libx264.
+(VideoToolbox or NVENC) when available, otherwise libx264.
 
 A video cannot be told what to leave out, so it follows the player's defaults: citations and the
 reference list (off there unless asked for) are cut from it, sound and picture alike.
@@ -12,6 +12,7 @@ reference list (off there unless asked for) are cut from it, sound and picture a
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -42,7 +43,7 @@ def highlight(draw, box, radius, **style):
 
 
 def font(size: int, bold: bool = False):
-    for name in (("segoeuib.ttf" if bold else "segoeui.ttf"), "arial.ttf"):
+    for name in (("segoeuib.ttf" if bold else "segoeui.ttf"), "Arial Bold.ttf" if bold else "Arial.ttf", "arial.ttf"):
         try:
             return ImageFont.truetype(name, size)
         except OSError:
@@ -50,10 +51,10 @@ def font(size: int, bold: bool = False):
     return ImageFont.load_default(size)
 
 
-def has_nvenc() -> bool:
+def has_encoder(encoder) -> bool:
     try:
         r = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                            "color=black:s=256x256:d=0.1", "-c:v", "h264_nvenc", "-f", "null", "-"],
+                            "color=black:s=256x256:d=0.1", "-c:v", encoder, "-f", "null", "-"],
                            capture_output=True, timeout=30)
         return r.returncode == 0
     except Exception:
@@ -218,8 +219,12 @@ def render(ch_id: str, speed: float = 1.0, seconds: float | None = None, out: Pa
     suffix = "" if speed == 1 else f"_{speed:g}x"
     out = out or ch_dir / f"{ch_id}{suffix}.mp4"
     afilter = [] if speed == 1 else ["-filter:a", atempo_chain(speed)]
-    venc = ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "23"] if has_nvenc() else \
-        ["-c:v", "libx264", "-preset", "medium", "-crf", "20"]
+    venc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20"]
+    if os.getenv("STRUDY_CPU") != "1":
+        if sys.platform == "darwin" and has_encoder("h264_videotoolbox"):
+            venc = ["-c:v", "h264_videotoolbox", "-b:v", "10M"]
+        elif has_encoder("h264_nvenc"):
+            venc = ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "23"]
     cmd = [ffmpeg(), "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
            "-i", str(audio_in), *afilter,

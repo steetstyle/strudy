@@ -187,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         path = (root / Path(*parts)).resolve() if parts else root
         if path.is_dir():
             path = path / 'index.html'
-        if not path.is_relative_to(root) or not path.is_file():
+        if not path.is_relative_to(root.resolve()) or not path.is_file():
             if not fallback:
                 return False
             path = root / fallback

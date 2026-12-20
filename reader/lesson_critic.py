@@ -61,7 +61,7 @@ fragment = disconnected keywords or a cropped quote. missing_relation = importan
 off_topic = unrelated to the speech or contradicts it. unreadable = the main idea is illegible.
 Choose a suitable visual to teach each point. Use measure for numeric findings only."""
     lines={name:entry['heard'] for name,entry in zip(fields,entries)}
-    result=local_post('chat',{'model':JUDGE,'stream':False,'format':schema,'keep_alive':'10m',
+    result=local_post('chat',{'model':JUDGE,'think':False,'stream':False,'format':schema,'keep_alive':'10m',
               'options':{'temperature':0,'num_ctx':4096,'num_predict':400},
               'messages':[{'role':'system','content':prompt},
                           {'role':'user','content':json.dumps(lines),'images':[base64.b64encode(buf.getvalue()).decode('ascii')]}]},timeout=240)

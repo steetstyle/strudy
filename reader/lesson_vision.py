@@ -1,10 +1,11 @@
-"""Inspect decoded frames with CLIP + Windows OCR. Do not read expected slide labels as observations."""
+"""Inspect decoded frames with CLIP + native OCR. Do not read expected slide labels as observations."""
 from __future__ import annotations
 import base64
 from contextlib import contextmanager
 import hashlib
 import io
 import subprocess
+import sys
 from pathlib import Path
 from bisect import bisect_right
 
@@ -46,7 +47,10 @@ class Clip:
 
 @contextmanager
 def ocr():
-    cmd=['powershell.exe','-NoProfile','-NonInteractive','-File',str(Path(__file__).resolve().parent.parent/'scripts'/'lesson-ocr.ps1')]
+    if sys.platform == 'darwin':
+        cmd = ['swift', str(Path(__file__).resolve().parents[1]/'scripts'/'lesson-ocr.swift')]
+    else:
+        cmd=['powershell.exe','-NoProfile','-NonInteractive','-File',str(Path(__file__).resolve().parent.parent/'scripts'/'lesson-ocr.ps1')]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
         def read(image):
             buf=io.BytesIO()
@@ -91,7 +95,7 @@ def watch(movie,manifest,sound,clip,recognize,limit=None):
             scans[n].append(scan)
     if not limit and any(not s for s in scans):raise ValueError('Scene missing')
     return dict(source=movie.name,sha256=hashlib.sha256(movie.read_bytes()).hexdigest(),
-                pcm=sound['pcm'],frames=sum(map(len,scans)),model='CLIP ViT-B/32 int8 + Windows OCR',rows=scans)
+                pcm=sound['pcm'],frames=sum(map(len,scans)),model='CLIP ViT-B/32 int8 + ' + ('Apple Vision' if sys.platform == 'darwin' else 'Windows OCR'),rows=scans)
 
 
 if __name__=='__main__':

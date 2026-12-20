@@ -23,7 +23,8 @@ SR = 16000
 class Aligner:
     def __init__(self, device: str | None = None, *, local_files_only: bool = False):
         from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-        self.device = device or ("cuda" if os.getenv("STRUDY_CPU") != "1" and torch.cuda.is_available() else "cpu")
+        from acceleration import torch_device
+        self.device = torch_device(torch, device)
         self.proc = Wav2Vec2Processor.from_pretrained(MODEL_ID, local_files_only=local_files_only)
         self.model = Wav2Vec2ForCTC.from_pretrained(MODEL_ID, local_files_only=local_files_only).to(self.device).eval()
         if self.device == "cuda":

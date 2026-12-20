@@ -25,9 +25,8 @@ HOME = Path(os.environ.get("STRUDY_HOME", Path.home() / ".strudy"))
 CACHE = HOME / "cache"
 
 ENGINE_PYTHON = {
-    "ming": HOME / "ming" / "Scripts" / "python.exe",
-    "voxcpm": HOME / "voxcpm" / "Scripts" / "python.exe",
-    "kokoro": HOME / "kokoro" / "Scripts" / "python.exe",
+    name: HOME / name / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    for name in ("ming", "voxcpm", "kokoro")
 }
 
 

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import OUTPUT, PROJECT, read_json, write_json  # noqa: E402
 
 OLLAMA = "http://127.0.0.1:11434/api/chat"
-DEFAULT_MODEL = "qwen4:35b-a3b-q4_K_M"       # Qwen4 35B-A3B (Apache-2.0): best in the comparison
+DEFAULT_MODEL = os.getenv("STRUDY_TEXT_MODEL") or "qwen4:35b-a3b-q4_K_M"
 METHOD = "evidence-v2"
 STOP = set("""a an the and or but of to in on at by for with from as is are was were be been being this that these
 those it its their they them we our you your he she his her not no than then so such can could would should may might

@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from common import OUTPUT, CACHE, ffmpeg, read_json
-from video import Layout, cuts_of, shift, cut_audio, has_nvenc, highlight, W,H,FPS,WORD,WORD_EDGE,LINE,ACCENT
+from video import Layout, cuts_of, shift, cut_audio, highlight, W,H,FPS,WORD,WORD_EDGE,LINE,ACCENT
 
 
 def frames(book, layout, cuts, duration):
@@ -132,16 +132,18 @@ def render(doc, folder=None, seconds=None, out=None, *, software=False):
         temp=Path(temp)
         video=temp/"picture.mp4"
         audio=folder/book["audio"]
-        use_gpu=not software and has_nvenc() and "h264_nvenc" in av.codecs_available
+        from acceleration import video_encoder
+        encoder = video_encoder(not software)
         with av.open(str(video),"w") as container:
-            stream=container.add_stream("h264_nvenc" if use_gpu else "libx264",rate=FPS)
+            stream=container.add_stream(encoder,rate=FPS)
             codec=stream.codec_context
             codec.width,codec.height,codec.pix_fmt=W,H,"yuv420p"
             stream.time_base=Fraction(1,FPS)
             stream.codec_context.time_base=Fraction(1,FPS)
             stream.codec_context.max_b_frames=0
             stream.codec_context.gop_size=60
-            codec.options=({"preset":"p4","cq":"21","b":"0"} if use_gpu else
+            codec.options=({"b":"10000000"} if encoder == "h264_videotoolbox" else
+                           {"preset":"p4","cq":"21","b":"0"} if encoder == "h264_nvenc" else
                             {"preset":"veryfast","crf":"19","threads":"5"})
             next_log=0
             for f,p,w,line,top in frames(book,layout,cuts,duration):

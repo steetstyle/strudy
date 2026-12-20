@@ -38,13 +38,16 @@ def current(info):
 def encode(info,rows,td,progress,*,hardware=False,replay=None,qp=18):
     ticks = []
     with av.open(str(td/'picture.mp4'),'w') as output:
-        stream = output.add_stream('h264_nvenc' if hardware else 'libx264',rate=FPS)
+        from acceleration import video_encoder
+        encoder = video_encoder(hardware)
+        stream = output.add_stream(encoder,rate=FPS)
         codec = stream.codec_context
         codec.width,codec.height,codec.pix_fmt = 720,1080,'yuv420p'
         stream.time_base = codec.time_base = Fraction(1,FPS)
         codec.max_b_frames = 0
         codec.gop_size = 45
-        codec.options = ({'preset':'p3','rc':'constqp','qp':str(qp)} if hardware else
+        codec.options = ({'b':'8000000'} if encoder == 'h264_videotoolbox' else
+                         {'preset':'p3','rc':'constqp','qp':str(qp)} if encoder == 'h264_nvenc' else
                          {'preset':'superfast','crf':'19','threads':'3'})
         def send(tick,im):
             if ticks and tick<=ticks[-1]:

@@ -26,9 +26,12 @@ HISTORY=[]
 def models(step, cpu=False):
     """Adımın kullandığı modeller (uygulamadaki adım çizelgesinde gösterilir)."""
     text=os.environ.get("STRUDY_TEXT_MODEL") or "qwen3:1.7b"
+    if step == "Video":
+        from acceleration import video_encoder
+        return f"FFmpeg ({video_encoder(not cpu)})"
     voice="Kokoro-82M (af_heart)"
     return {"Yerel özet":f"{text} · MiniLM · DeBERTa NLI","Seslendirme":voice,"Kelime hizalama":"wav2vec2-large-960h",
-            "Ses birleştirme":"FFmpeg","Video":"FFmpeg"+("" if cpu else " (NVENC)"),
+            "Ses birleştirme":"FFmpeg",
             "Akıcı dinleme":f"MiniLM · {voice} · wav2vec2","Derin dinleme":f"MiniLM · {voice} · wav2vec2",
             "Kapsamlı özet":f"MiniLM · DeBERTa NLI · {voice}","Kitap özeti":"FFmpeg",
             "Ses onarımı":f"{voice} · wav2vec2","Son denetim":f"wav2vec2 · {text}"}.get(step,"")
@@ -87,6 +90,8 @@ def main():
     ap.add_argument("--gate",action="store_true",help="Decode narration, measure breaks and check source links before publishing")
     ap.add_argument("--stop",action="store_true",help="Stop the local watcher after its current paper")
     args=ap.parse_args()
+    if args.cpu:
+        os.environ["STRUDY_CPU"] = "1"
     if args.watch or args.stop or args.inbox:
         import local_queue
         if args.stop:

@@ -20,7 +20,12 @@ def font(size, face='segoeuib'):
     try:
         return ImageFont.truetype(face + '.ttf', size)
     except OSError:
-        return ImageFont.truetype('DejaVuSans.ttf', size)
+        for name in ("DejaVuSans.ttf", "Arial Bold.ttf" if face.endswith("b") else "Arial.ttf"):
+            try:
+                return ImageFont.truetype(name, size)
+            except OSError:
+                continue
+        return ImageFont.load_default(size)
 
 
 def centered(draw, text, x, y, width, height, size, color, face='segoeuib'):

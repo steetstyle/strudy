@@ -7,6 +7,7 @@ import json
 import os
 import math
 import re
+import sys
 from collections import Counter
 
 import evidence
@@ -210,12 +211,15 @@ NLI = "cross-encoder/nli-deberta-v3-small"
 
 
 class Ranker:
-    def __init__(self, threads=4, *, device="cpu"):
+    def __init__(self, threads=4, *, device=None):
         import torch
         from transformers import AutoTokenizer, AutoModel, AutoModelForSequenceClassification
         torch.set_num_threads(threads)
         self.torch = torch
-        self.device = device
+        from acceleration import torch_device
+        if device is None and sys.platform != "darwin":
+            device = "cpu"
+        self.device = device = torch_device(torch, device)
         self.tok = AutoTokenizer.from_pretrained(BI,local_files_only=True)
         self.encoder = AutoModel.from_pretrained(BI,local_files_only=True).eval().to(device)
         self.pair = AutoTokenizer.from_pretrained(CROSS,local_files_only=True)
@@ -369,6 +373,8 @@ WRITER = os.environ.get("STRUDY_TEXT_MODEL") or "qwen3:1.7b"
 
 def local_post(endpoint, body, timeout=180):
     import urllib.request
+    if endpoint == "chat" and body.get("format") and "think" not in body:
+        body = dict(body, think=False)
     url = "http://127.0.0.1:11434/api/" + endpoint
     req = urllib.request.Request(url, data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -398,9 +404,12 @@ def write_point(model,identity,quote):
         return read_json(path)
     schema = {"type":"object","properties":{"question":{"type":"string"},"answer":{"type":"string"}},
               "required":["question","answer"],"additionalProperties":False}
+    options = {"num_ctx":4096, "num_predict":150, "seed":7, "temperature":0}
+    if sys.platform != "darwin" or os.getenv("STRUDY_CPU") == "1":
+        options.update(num_gpu=0, num_thread=5)
     result = local_post("chat", {"model":model, "messages":[{"role":"user","content":prompt}],
         "format":schema,"stream":False,"think":False,"keep_alive":"30s",
-        "options":{"num_gpu":0,"num_thread":5,"num_ctx":4096,"num_predict":150,"seed":7,"temperature":0}})
+        "options":options})
     obj = json.loads(result["message"]["content"])
     if not all(isinstance(obj.get(k),str) and obj[k].strip() for k in ("answer","question")):
         raise ValueError("Ollama eksik alan döndürdü")

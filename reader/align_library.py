@@ -48,7 +48,7 @@ def main():
         label=key+("-full" if full else "-summary")
         count=0
         for c in chunks:
-            if not args.cpu and torch.cuda.mem_get_info()[0] < 2400 * 1024**2:
+            if model.device == "cuda" and torch.cuda.mem_get_info()[0] < 2400 * 1024**2:
                 print("GPU belleği ana üretime bırakıldı.",flush=True)
                 return
             path=build.chunk_wav_path("kokoro",args.voice,c.text)
@@ -63,7 +63,7 @@ def main():
         if count:
             print(label,count,"/",len(chunks),flush=True)
             records[label]=[count,len(chunks)]
-            write_json(CACHE/"jobs"/("aligned_"+device+".json"),records)
+            write_json(CACHE/"jobs"/("aligned_"+model.device+".json"),records)
     for attempt in range(1,build.RETRIES+1):
         if not retries:
             break

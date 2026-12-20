@@ -1037,6 +1037,8 @@ def extract(which: list[str] | None = None) -> list[dict]:
         if which and pid not in which:
             continue
         pdf = PAPER_FILES[pid]
+        if not which and not pdf.is_file():
+            continue
         doc = pdfium.PdfDocument(str(pdf))
         raw, sizes = [], []
         for p in range(len(doc)):
