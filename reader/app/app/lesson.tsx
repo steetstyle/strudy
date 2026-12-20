@@ -17,13 +17,14 @@ import { AppBar, Notice, openExternal, Picker, useSurface, Wrap } from "../src/u
 
 type Motion = { video: string; poster: string; frames: number };
 type Lesson = {
+  illustrated?: boolean;
   review?: Inspection;
   motion?: Motion;
   priorMotion?: Motion & { scenes: number[]; initial: number; confirmed: number };
   motionReview?: { judge: string; rows: { scene: number; time: number; style: string; verdict: string }[] };
   title: string; video: string; poster: string; captions: string; duration: number; model: string;
   sections: { label: string; start: number; question: string; route: { index: number; label: string }[] }[];
-  rows: { start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
+  rows: { evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
   audit: { sentences: number; cues: number; avError: number };
 };
 type Cut = "animated" | "revised" | "original" | "prior";
@@ -78,6 +79,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
     // Hareket azaltma açıksa animasyonlu kesit yerine durağan kesitle başlanır.
     AccessibilityInfo.isReduceMotionEnabled().then((r) => r && compare("revised")).catch(() => {});
   }, []);
+  const local = lesson.illustrated;
   const review = lesson.review;
   const selected: Cut = cut === "animated" && !lesson.motion ? "revised" : cut;
   const before = selected === "original";
@@ -115,8 +117,12 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
     player.currentTime = t;
     tick(t);
   }
+  // Browsers emit another ready event after a seek. Restore once per player
+  // so seeking to a section cannot continuously restart the same frame.
+  const restored = React.useRef<typeof player | null>(null);
   React.useEffect(() => {
-    if (status?.status !== "readyToPlay") return;
+    if (player.status !== "readyToPlay" || restored.current === player) return;
+    restored.current = player;
     if (time.current > 0 && time.current < lesson.duration) seek(time.current);
     if (resumePlay.current) {
       resumePlay.current = false;
@@ -169,23 +175,23 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
           </View>
         )}
         <View>
-          <VideoView key={movie} player={player} nativeControls contentFit="contain" style={{ width: "100%", aspectRatio: 16 / 9 }} accessibilityLabel="Narrated paper" />
+          <VideoView key={movie} player={player} nativeControls contentFit="contain" style={{ width: "100%", aspectRatio: 16 / 9 }} accessibilityLabel={local ? lesson.title : "Narrated paper"} />
           {captions && row && (
             <View pointerEvents="none" className="absolute bottom-12 left-4 right-4 items-center">
               <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">{row.text}</Text>
             </View>
           )}
         </View>
-        <View className="flex-row items-center gap-3" aria-label="Scene progress">
+        <View className="flex-row items-center gap-3" aria-label={local ? "Ders ilerlemesi" : "Scene progress"}>
           <Text variant="caption">{index + 1 + " / " + lesson.rows.length}</Text>
-          <Progress className="flex-1" value={((index + 1) / lesson.rows.length) * 100} aria-label="Scene progress" />
-          <Button size="sm" variant={hold ? "primary" : "secondary"} aria-pressed={hold} onPress={() => holdScene(!hold)}><Text>Pause after sentence</Text></Button>
-          <Button size="icon-sm" variant={captions ? "primary" : "secondary"} aria-label="English captions" aria-pressed={captions} onPress={() => setCaptions(!captions)}><Icon as={Captions} /></Button>
+          <Progress className="flex-1" value={((index + 1) / lesson.rows.length) * 100} aria-label={local ? "Ders ilerlemesi" : "Scene progress"} />
+          <Button size="sm" variant={hold ? "primary" : "secondary"} aria-pressed={hold} onPress={() => holdScene(!hold)}><Text>{local ? "Anlatım sonunda dur" : "Pause after sentence"}</Text></Button>
+          <Button size="icon-sm" variant={captions ? "primary" : "secondary"} aria-label={local ? "Türkçe altyazı" : "English captions"} aria-pressed={captions} onPress={() => setCaptions(!captions)}><Icon as={Captions} /></Button>
         </View>
         <View className="flex-row flex-wrap gap-2">
-          <Button variant="secondary" disabled={!index} onPress={() => seek(lesson.rows[index - 1].start + 0.035)}><Text>← Previous</Text></Button>
-          <Button variant="secondary" onPress={() => { seek(row.start); player.play(); }}><Text>Replay</Text></Button>
-          <Button variant="secondary" disabled={index === lesson.rows.length - 1} onPress={() => seek(lesson.rows[index + 1].start + 0.035)}><Text>Next →</Text></Button>
+          <Button variant="secondary" disabled={!index} onPress={() => seek(lesson.rows[index - 1].start + 0.035)}><Text>{local ? "← Önceki" : "← Previous"}</Text></Button>
+          <Button variant="secondary" onPress={() => { seek(row.start + (local ? 0.05 : 0)); player.play(); }}><Text>{local ? "Tekrar dinle" : "Replay"}</Text></Button>
+          <Button variant="secondary" disabled={index === lesson.rows.length - 1} onPress={() => seek(lesson.rows[index + 1].start + 0.035)}><Text>{local ? "Sonraki →" : "Next →"}</Text></Button>
         </View>
       </View>
       <View className="gap-3 md:w-96">
@@ -194,9 +200,9 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
         ) : (
           <>
             <Text role="heading" aria-level={1} variant="h2">{lesson.title}</Text>
-            {!review && <Button variant="secondary" onPress={restart}><Text>Review audio and visuals</Text></Button>}
+            {!local && !review && <Button variant="secondary" onPress={restart}><Text>Review audio and visuals</Text></Button>}
             {failed ? <Notice tone="negative">{failed}</Notice> : null}
-            <View className="flex-row items-center gap-2"><Icon as={Film} size={16} /><Text>{clock(lesson.duration) + " · " + lesson.sections.length + " sections"}</Text></View>
+            <View className="flex-row items-center gap-2"><Icon as={Film} size={16} /><Text>{clock(lesson.duration) + " · " + lesson.sections.length + (local ? " bölüm" : " sections")}</Text></View>
             {motionReport && (
               <Collapsible>
                 <CollapsibleTrigger asChild><Button variant="ghost" className="self-start"><Icon as={ChevronDown} /><Text>{"Motion review · " + flagged.length + " flagged in " + motionReport.rows.length + " checks"}</Text></Button></CollapsibleTrigger>
@@ -221,12 +227,23 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
                 </CollapsibleContent>
               </Collapsible>
             )}
-            <Picker label="Jump to section" value={String(part)} options={lesson.sections.map((s, i) => ({ value: String(i), label: clock(s.start) + " · " + s.label }))} onChange={(v) => seek(lesson.sections[Number(v)].start)} />
+            {local ? (
+              <View className="gap-1">
+                {lesson.sections.map((segment, i) => (
+                  <Button key={segment.start} variant={part === i ? "primary" : "secondary"}
+                    aria-pressed={part === i} className="justify-start"
+                    onPress={() => { seek(segment.start + 0.05); player.play(); }}>
+                    <Text>{clock(segment.start) + "   " + segment.label}</Text>
+                  </Button>
+                ))}
+              </View>
+            ) : <Picker label="Jump to section" value={String(part)} options={lesson.sections.map((s, i) => ({ value: String(i), label: clock(s.start) + " · " + s.label }))} onChange={(v) => seek(lesson.sections[Number(v)].start)} />}
             {row && (
               <View className="gap-1 rounded-md bg-surface-3 p-3">
+                {local ? <Text variant="caption">{row.page ? "Kaynak · PDF s. " + row.page : "Örnek soru"}</Text> :
                 <Button variant="link" className="self-start" onPress={() => router.push({ pathname: "/read", params: { id: doc, full: "1", src: String(row.src) } })}>
                   <Text>{"Open source · p. " + row.page}</Text><Icon as={ArrowUpRight} />
-                </Button>
+                </Button>}
                 <Text className="text-reading">
                   {row.text.split(/\s+/).map((w, i) => (
                     <Text key={i} className={"text-reading " + (row.emphasis.some(([a, b]) => a <= i && i < b) ? "font-semibold text-on-surface-brand" : "")}>{w + " "}</Text>
@@ -234,19 +251,27 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
                 </Text>
               </View>
             )}
+            {local && row?.evidence && (
+              <Collapsible>
+                <CollapsibleTrigger asChild>
+                  <Button size="sm" variant="secondary"><Icon as={ChevronDown} /><Text>Kaynak cümleyi göster</Text></Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent><Text selectable>{row.evidence}</Text></CollapsibleContent>
+              </Collapsible>
+            )}
             {section?.route?.length > 0 && <Route lesson={lesson} part={part} seek={(t) => { seek(t); player.play(); }} />}
             {quizItems.length > 0 && <Button variant="secondary" onPress={() => practice(true)}><Text>{"Practice this section · " + quizItems.length + " questions"}</Text></Button>}
-            <Button variant="secondary" onPress={() => router.push(detail)}><Text>Map this passage</Text><Icon as={ArrowUpRight} /></Button>
+            {!local && <Button variant="secondary" onPress={() => router.push(detail)}><Text>Map this passage</Text><Icon as={ArrowUpRight} /></Button>}
             <View className="flex-row flex-wrap gap-2">
               <Button variant="ghost" size="sm" onPress={() => openExternal(movie, doc + ".mp4")}><Icon as={Download} /><Text>MP4</Text></Button>
-              <Button variant="ghost" size="sm" onPress={() => openExternal(lesson.captions, doc + ".vtt")}><Icon as={Download} /><Text>Captions</Text></Button>
+              <Button variant="ghost" size="sm" onPress={() => openExternal(lesson.captions, doc + ".vtt")}><Icon as={Download} /><Text>{local ? "Altyazı" : "Captions"}</Text></Button>
             </View>
-            <Collapsible>
+            {local ? <Text variant="caption">{lesson.model}</Text> : <Collapsible>
               <CollapsibleTrigger asChild><Button variant="ghost" className="self-start"><Icon as={ChevronDown} /><Text>Production details</Text></Button></CollapsibleTrigger>
               <CollapsibleContent>
                 <Text>{lesson.model + " · " + lesson.rows.length + " sentences from the extended summary and " + (animated ? (comparing ? prior?.frames : lesson.motion?.frames) + " frames" : lesson.audit.cues + " visual cues") + ". English narration with optional captions."}</Text>
               </CollapsibleContent>
-            </Collapsible>
+            </Collapsible>}
           </>
         )}
       </View>
@@ -288,7 +313,7 @@ export default function LessonScreen() {
   return (
     <View className="flex-1 bg-surface-1">
       <AppBar backTo="/">
-        <Button variant="ghost" size="sm" onPress={() => router.push({ pathname: "/studio", params: { id: source.id, edition: "topics" } })}><Icon as={ArrowLeft} /><Text>Passage studio</Text></Button>
+        {lesson?.illustrated ? <Text>Türkçe video ders</Text> : <Button variant="ghost" size="sm" onPress={() => router.push({ pathname: "/studio", params: { id: source.id, edition: "topics" } })}><Icon as={ArrowLeft} /><Text>Passage studio</Text></Button>}
       </AppBar>
       <ScrollView contentContainerClassName="pb-10">
         {!lesson ? (

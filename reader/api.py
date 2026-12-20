@@ -66,6 +66,8 @@ def media_path(s: Settings, relative: str) -> Path | None:
         return None
     if parts[0] == 'updated' and len(parts) > 1 and parts[1] in HIDDEN_DIRS:
         return None
+    if not s.generation and parts[:2] == ['updated', 'illustrated']:
+        return None
     path = (s.output / Path(*parts)).resolve()
     if not path.is_relative_to(s.output.resolve()) or path.suffix.lower() not in MEDIA_TYPES or not path.is_file():
         return None
@@ -308,9 +310,25 @@ def status(s: Settings) -> dict:
             'errors': len(q.get('errors') or {})}
 
 
+def local_lessons(s: Settings) -> list:
+    """Only explicitly listed, complete local lessons appear in the library."""
+    if not s.generation:
+        return []
+    folder = s.updated / 'illustrated'
+    entries = _optional(folder / 'index.json', [])
+    if not isinstance(entries, list):
+        return []
+    return [item for item in entries
+            if isinstance(item, dict) and isinstance(item.get('id'), str) and DOC.fullmatch(item['id'])
+            and isinstance(item.get('title'), str)
+            and media_path(s, f"updated/illustrated/{item['id']}/lesson.json")
+            and media_path(s, f"updated/illustrated/{item['id']}/video.mp4")]
+
+
 def library(s: Settings) -> dict:
     return {
-        'rows': _read(s.updated / 'media.json'),
+        'rows': _optional(s.updated / 'media.json', []),
+        'illustrated': local_lessons(s),
         'topics': _optional(s.updated / 'topics.json', {}),
         'listening': _optional(s.updated / 'listening.json', {}),
         'deep': _optional(s.updated / 'deep.json', {}),
@@ -414,6 +432,10 @@ def studio(s: Settings, action: str, req: dict) -> dict:
     if action not in STUDIO_ACTIONS:
         raise NotFound(action)
     if s.generation:
+        if action == 'lesson' and req.get('edition') == 'topics':
+            key = doc_id(req.get('id'))
+            if any(item['id'] == key for item in local_lessons(s)):
+                return {'lesson': _read(s.updated / 'illustrated' / key / 'lesson.json')}
         from studio import studio as run  # Yerel boru hattı: yalnızca yerel modda içe aktarılır.
         return run(action, req)
     if action in GENERATING:

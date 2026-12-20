@@ -118,6 +118,8 @@ export default function LibraryScreen() {
   const group = tab === "recent" ? recent : tab === "saved" ? items.filter((i) => i.saved) : items;
   const q = fold(query.trim());
   const entries = group.filter((e) => (kind === "all" || e.row.kind === kind) && fold(e.row.title + " " + e.row.id).includes(q));
+  const films = tab === "all" && kind !== "book"
+    ? data?.illustrated?.filter((film) => fold(film.title).includes(q)) ?? [] : [];
   const hero = tab === "all" && !q && kind === "all" ? recent.at(0) ?? entries.find((i) => i.row.id === "whole") : undefined;
   const list = entries.filter((i) => i !== hero);
   if (sort === "short") list.sort((a, b) => (a.track?.duration ?? Infinity) - (b.track?.duration ?? Infinity));
@@ -166,6 +168,18 @@ export default function LibraryScreen() {
       {!data && !error && (
         <View role="status" className="flex-row items-center gap-2"><Spinner /><Text>Kütüphane açılıyor…</Text></View>
       )}
+      {films.map((film) => (
+        <Pressable key={film.id} role="link" accessibilityLabel={film.title}
+          className="flex-row items-center gap-3 rounded-lg bg-brand p-inset-card"
+          onPress={() => router.push({ pathname: "/lesson", params: { id: film.id } })}>
+          <Icon as={Clapperboard} className="text-on-brand" size={28} />
+          <View className="flex-1 gap-1">
+            <Text className="text-label text-on-brand">Animasyonlu ders · {duration(film.duration)}</Text>
+            <Text className="text-heading-lg text-on-brand">{film.title}</Text>
+          </View>
+          <Icon as={Play} className="text-on-brand" />
+        </Pressable>
+      ))}
       {hero && (
         <View role="region" aria-label={playing ? "Son dinleme" : "Kitap özeti"} className="gap-3 rounded-lg bg-brand p-inset-card">
           <View className="flex-row items-center gap-2">
@@ -200,7 +214,7 @@ export default function LibraryScreen() {
         <Picker label="Kayıtları sırala" value={sort} options={SORTS} onChange={order} className="min-w-44" />
       </View>
       {data && <Text className="sr-only" role="status">{entries.length} kayıt</Text>}
-      {data && list.length === 0 && !hero && (
+      {data && !films.length && list.length === 0 && !hero && (
         <Empty>
           <EmptyHeader>
             <EmptyMedia><Icon as={Bookmark} /></EmptyMedia>

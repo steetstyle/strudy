@@ -130,6 +130,23 @@ class Library(unittest.TestCase):
                     self.assertIn(q["prompt"].replace("____",q["answer"]),paras[q["src"]]["text"])
                 if doc=="p03_vaswani2017":
                     hits=[s for sec in d["sections"] for s in sec["sentences"] if s["status"]=="conflict"]
+                    if d.get("method") == "local-excerpts":
+                        # The narrated excerpts exclude disputed scores. The expanded
+                        # comparison must link both claims and the original table.
+                        self.assertEqual(hits, [])
+                        hits = [p for block in d["coverage"]["blocks"] for p in block.get("points", [])
+                                if p.get("comparison") and p["status"] == "conflict"]
+                        self.assertEqual(len(hits), 1)
+                        refs = hits[0]["evidence"]
+                        self.assertEqual(len({e["src"] for e in refs}), 3)
+                        for ref in refs:
+                            self.assertIn(ref["quote"], paras[ref["src"]]["text"])
+                        self.assertTrue(any(e["quote"].startswith("Table 2 | Transformer (big)")
+                                            and "41.8" in e["quote"] for e in refs))
+                        scores = [e for e in refs if "English-to-French" in e["quote"]]
+                        self.assertEqual(len(scores), 2)
+                        for value in ("41.0", "41.8"):
+                            self.assertEqual(sum(value in evidence.numbers(e["quote"]) for e in scores), 1)
                     self.assertEqual(len(hits),1)
                     self.assertTrue({"41.0","41.8"} <= evidence.numbers(hits[0]["text"]))
 

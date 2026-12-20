@@ -28,6 +28,22 @@ Kontrol, örnek metin ve görüntülerle yerel modelleri, Apple Vision OCR’ı,
 ve video kodlamayı sınar. MiniLM, DeBERTa ve Wav2Vec2 için MPS, video için
 VideoToolbox seçilir. Donanım desteği bulunmazsa bu adımlar CPU kullanır.
 
+## Makalelerle bütünleşme testleri
+
+[Transformer](https://arxiv.org/abs/1706.03762v7) ve [Türkçe tokenizasyon](https://arxiv.org/abs/2508.14292v3)
+makalelerinin testlerde kullanılan sürümlerini indirmek için proje kökünde ana Python ortamını kullan.
+İndirme betiği SHA-256 değerlerini doğrular ve farklı bir yerel PDF’nin üzerine yazmaz.
+Üretim komutu kütüphanedeki diğer belgeleri de işler. Yalnızca test belgeleri için temiz bir proje kopyası kullan.
+
+```bash
+python scripts/fetch-test-papers.py
+python reader/produce.py --gate
+python reader/produce.py --verify --gate
+python -m unittest discover -s reader/tests -v
+```
+
+PDF’ler `sources/` altında, ses ve video dahil üretilen dosyalar `output/updated/` altında yerel olarak kalır.
+
 ## Tek adımda başlat
 
 Proje kökündeki **scripts/strudy.cmd** dosyasına çift tıkla. Eksik olanı kendisi kurar, hazır olanı atlar:
@@ -224,3 +240,39 @@ Kaynak eşleşmesi tek başına iddianın doğruluğunu kanıtlamaz. Sayısal ko
 4. `align.py` wav2vec2 CTC ile kelime zamanlarını çıkarır. `quality.py` karakter düzenleme uzaklığını referans uzunluğuna bölerek CER hesaplar. Tekrar üretim için mevcut %12 eşiği eski benzerlik ölçüsüne (`sequence_error`) uygulanır. Hizalanamayan parçalar da yeniden denenir.
 5. `build.py`: parçaları birleştirir, sesi normalize eder ve `audio.m4a` ile `book.json` dosyalarını yazar. Her parçanın kalite raporu `qc.json` dosyasına gider.
 6. `video.py`: kareleri doğrudan ffmpeg'e aktarır (NVENC varsa onu kullanır).
+
+## Türkçe animasyonlu kısa ders (Apple Silicon)
+
+Bu isteğe bağlı komut metin katmanlı bir PDF'den beş bölümlük bir örnek ders üretir.
+Ana Python ortamında Pillow, NumPy ve pypdfium2, ayrıca FFmpeg ve Ollama'da yüklü
+yerel bir `STRUDY_TEXT_MODEL` gerekir. Ses için ayrı MLX ortamını bir kez hazırla.
+
+```bash
+uv venv --python 3.12 ~/.strudy/vox-mlx
+uv pip install --python ~/.strudy/vox-mlx/bin/python mlx-audio==0.6.12 soundfile
+hf download mlx-community/VoxCPM2-4bit
+python reader/illustrated.py sources/p03_vaswani2017.pdf
+python reader/serve.py
+```
+
+Güncel web derlemesinde kütüphaneyi yenile. Alternatif MLX Python yolunu `--python`
+ile belirt. Komut her PDF için içerik özetinden bir kimlik üretir. Aynı dosyanın
+yeniden işlenmesi ilgili dersi günceller. Çıktı `output/updated/illustrated/`
+altında tutulur. Yayın modunda bu klasör sunulmaz.
+
+Model en fazla 40 sayfanın ilk 780 karakterinden seçilen tam cümleleri değerlendirir.
+Bu yüzden belgeyi bütünüyle kapsama garantisi yoktur. Konuşmayı ve kavramları model yazar.
+Çizim kodu seçilen ilişkileri, karşılaştırmaları ve işlem sırasını canlandırır.
+Ardışık modeller ve çok başlı dikkat için Türkçe bir örnek cümle üzerinde bağlar gösterilir.
+Renkler temsili ilişkilerdir. Gerçek model ağırlıklarını ölçmez. Kaynak cümleyi
+oynatıcıdan açarak anlatımı kontrol et. Model denetimi hataları kaçırabilir.
+
+İsteğe bağlı ses denetimi için ana ortamda PyTorch ve Transformers ile yerel Whisper
+ağırlıkları gerekir. Aşağıdaki komut son MP4'ü çözer ve bölüm metinlerini tekrar
+tanıtır. Karakter hata oranı %15'i geçen parçaları listeler ve 1 ile çıkar.
+Sayıların rakamla yazılması gibi biçim farkları da uyarı oluşturabilir.
+
+```bash
+hf download openai/whisper-large-v3-turbo
+PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/illustrated/tr_*
+```

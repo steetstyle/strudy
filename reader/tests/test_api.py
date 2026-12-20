@@ -112,6 +112,22 @@ class ApiTests(unittest.TestCase):
                     allowed_origins=('http://app.test',))
         return config.Settings(**{**base, **kw})
 
+    def test_illustrated_lesson_is_local_and_requires_video(self):
+        local = self.settings(mode='local')
+        folder = local.updated / 'illustrated' / 'example'
+        folder.mkdir(parents=True)
+        entry = dict(id='example', title='Test', duration=10)
+        (folder.parent / 'index.json').write_text(json.dumps([entry, {'id': '../bad'}, None]))
+        lesson = dict(illustrated=True, title='Test')
+        (folder / 'lesson.json').write_text(json.dumps(lesson))
+        self.assertEqual(api.library(local)['illustrated'], [])
+        (folder / 'video.mp4').write_bytes(b'movie')
+        self.assertEqual(api.library(local)['illustrated'], [entry])
+        result = api.studio(local, 'lesson', dict(id='example', edition='topics'))
+        self.assertEqual(result['lesson'], lesson)
+        self.assertEqual(api.library(self.settings())['illustrated'], [])
+        self.assertIsNone(api.media_path(self.settings(), 'updated/illustrated/example/video.mp4'))
+
     def test_media_paths_are_confined(self):
         s = self.settings()
         self.assertIsNotNone(api.media_path(s, 'updated/p01_demo/listen.a.m4a'))
