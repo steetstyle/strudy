@@ -293,6 +293,22 @@ class LectureTests(unittest.TestCase):
                 Slide(file, 0, "bir ifade", 0, 1).frame(0.5).size, (1280, 720)
             )
 
+    def test_hd_slide_tracks_scaled_coordinates_without_mutating_page(self):
+        from PIL import Image
+        from slide_lecture import Slide
+
+        page = Image.new("RGB", (1920, 1080), "white")
+        track = [(0.25, [(600, 300, 720, 340)], "Başlık")]
+        with patch("slide_lecture.page_image", return_value=page), patch(
+            "slide_focus.layout", return_value=[]
+        ), patch("slide_focus.focus_track", return_value=track):
+            slide = Slide(None, 0, "Başlık", 0, 1, duration=4, width=1920)
+        self.assertEqual(slide.frame(0.2).getpixel((990, 480)), (255, 255, 255))
+        focused = slide.frame(0.4)
+        self.assertLess(focused.getpixel((990, 480))[2], 255)
+        self.assertEqual(focused.getpixel((660, 320)), (255, 255, 255))
+        self.assertEqual(page.getpixel((990, 480)), (255, 255, 255))
+
     def test_default_narration_preserves_every_pcm_sample(self):
         import soundfile as sf
         from narrative_video import timing, FPS

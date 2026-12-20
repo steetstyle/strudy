@@ -425,18 +425,19 @@ def manuscript(pdf, notes=None, draft=None):
 
 
 @lru_cache(maxsize=2)
-def page_image(pdf, index):
+def page_image(pdf, index, target=1280):
     import pypdfium2
     from PIL import Image
 
     with pypdfium2.PdfDocument(pdf) as document:
         page = document[index]
         width, height = page.get_size()
-        scale = min(1280 / width, 720 / height)
+        h = target * 9 // 16
+        scale = min(target / width, h / height)
         bitmap = page.render(scale=scale).to_pil().convert("RGB")
-        background = Image.new("RGB", (1280, 720), "#111c2d")
+        background = Image.new("RGB", (target, h), "#111c2d")
         background.paste(
-            bitmap, ((1280 - bitmap.width) // 2, (720 - bitmap.height) // 2)
+            bitmap, ((target - bitmap.width) // 2, (h - bitmap.height) // 2)
         )
         return background
 
@@ -460,10 +461,13 @@ class Slide:
         ids=None,
         words=None,
         duration=0,
+        width=1280,
     ):
         from slide_focus import focus_track, layout, word_spots
 
-        self.image = page_image(pdf, index)
+        self.image = page_image(pdf, index, width)
+        self.duration = duration
+        self.scale = width / 1280
         self.track = focus_track(pdf, index, label, speech, ids, words, duration)
         self.spots = word_spots(
             layout(pdf, index), self.track, speech, words or [], duration
@@ -476,26 +480,38 @@ class Slide:
 
         image = self.image.copy()
         d = ImageDraw.Draw(image, "RGBA")
-        _, boxes, _ = next(
+        start, boxes, _ = next(
             (v for v in reversed(self.track) if v[0] <= progress), (0, [], "")
         )
+        scale = self.scale
+
+        def rect(*coords):
+            return tuple(round(x * scale) for x in coords)
+
+        # Keep the source text crisp. Ease in the marker without moving the page.
+        phase = min(1, (progress - start) * self.duration / 0.18)
+        strength = 1 - (1 - phase) ** 3
         for l, t, r, b in boxes:
             d.rounded_rectangle(
-                (l - 6, t - 4, r + 6, b + 5), 5, fill=(255, 185, 32, 57)
+                rect(l - 6, t - 4, r + 6, b + 5), round(5 * scale),
+                fill=(255, 186, 35, round(42 + 22 * strength)),
             )
             d.rounded_rectangle(
-                (l - 12, t - 3, l - 8, b + 4), 2, fill=(233, 123, 12, 255)
+                rect(l - 12, t - 3, l - 8, b + 4), round(2 * scale),
+                fill=(205, 88, 4, 255),
             )
         for start, end, (left, top, right, bottom) in self.spots:
             if start <= progress < end:
+                # Draw along the spoken word rather than flashing the whole line.
+                sweep = min(1, 2 * (progress - start) / (end - start))
+                edge = right - (right - left) * 0.65 * (1 - sweep) ** 2
                 d.rounded_rectangle(
-                    (left - 1, bottom + 1, right + 1, bottom + 4),
-                    1,
-                    fill=(234, 116, 16, 245),
+                    rect(left - 1, bottom + 1, edge + 1, bottom + 4),
+                    round(1.5 * scale), fill=(184, 68, 0, 250),
                 )
-        d.rectangle((0, 715, 1280, 719), fill=(130, 150, 184, 80))
+        d.rectangle(rect(0, 716, 1280, 720), fill=(130, 150, 184, 80))
         d.rectangle(
-            (0, 715, 1280 * (self.position + progress) / self.total, 719),
+            rect(0, 716, 1280 * (self.position + progress) / self.total, 720),
             fill=(4, 97, 209, 235),
         )
         return image

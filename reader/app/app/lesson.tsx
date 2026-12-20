@@ -8,6 +8,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { ArrowLeft, ArrowUpRight, Captions, ChevronDown, Download, Film } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, ScrollView, View } from "react-native";
+import { slideCaption } from "../src/slideCaption";
 import { Quiz } from "../src/quiz";
 import { InspectionPanel, type Inspection } from "../src/review";
 import { media, useServer } from "../src/server";
@@ -121,9 +122,15 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
   const currentWord = row?.wordTrack?.find(w => elapsed >= w.start && elapsed < w.end);
   const wordIndex = currentWord?.index;
   const wordStyle = { backgroundColor: "#ffdf8a", color: "#172036" };
-  const captionOffset = currentWord && spoken && sentence?.offset !== undefined
-    ? currentWord.offset - sentence.offset : -1;
-  const captionWord = captionOffset >= 0 && spoken ? spoken.slice(captionOffset).match(/^\S+/)?.[0] : undefined;
+  const slide = !!row?.wordTrack;
+  const lastWord = captions && slide && !currentWord
+    ? row.wordTrack?.reduce((pos, w) => elapsed >= w.start ? w.offset : pos, 0) : 0;
+  const base = sentence?.offset ?? 0;
+  const group = captions && slide && spoken
+    ? slideCaption(spoken, (currentWord?.offset ?? lastWord ?? 0) - base)
+    : { start: 0, text: spoken ?? "" };
+  const captionOffset = currentWord ? currentWord.offset - base - group.start : -1;
+  const captionWord = captionOffset >= 0 ? group.text.slice(captionOffset).match(/^\S+/)?.[0] : undefined;
   const activeFocus = row?.focusTrack?.reduce((at, cue) => fraction >= cue.fraction ? cue.focus : at, "");
   const activeStep = (row?.steps ?? []).reduce((at, step, i) =>
     (update?.currentTime ?? 0) >= row.start + step.fraction * (row.end - row.start) ? i : at, 0);
@@ -197,10 +204,10 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
         )}
         <View>
           <VideoView key={movie} player={player} nativeControls contentFit="contain" style={{ width: "100%", aspectRatio: 16 / 9 }} accessibilityLabel={local ? lesson.title : "Narrated paper"} />
-          {captions && row && spoken && (
-            <View pointerEvents="none" className="absolute bottom-12 left-4 right-4 items-center">
+          {captions && row && (slide || spoken) && (
+            <View pointerEvents="none" className={slide ? "min-h-16 items-center justify-center bg-inverse" : "absolute bottom-12 left-4 right-4 items-center"}>
               <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">
-                {captionWord ? <>{spoken.slice(0, captionOffset)}<Text style={wordStyle}>{captionWord}</Text>{spoken.slice(captionOffset + captionWord.length)}</> : spoken}
+                {captionWord ? <>{group.text.slice(0, captionOffset)}<Text style={wordStyle}>{captionWord}</Text>{group.text.slice(captionOffset + captionWord.length)}</> : group.text}
               </Text>
             </View>
           )}

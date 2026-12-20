@@ -6,6 +6,7 @@ import math
 import re
 import subprocess as sp
 import wave
+from contextlib import ExitStack
 from functools import lru_cache
 
 import numpy as np
@@ -237,7 +238,7 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
     if any(p.get('kind')=='slide' for p in plan):
         from slide_alignment import VERSION, REVISION
-        digest.update(('slide-lines-4'+VERSION+REVISION).encode())
+        digest.update(('slide-hd-balanced-1'+VERSION+REVISION).encode())
     for path in paths:
         with path.open('rb') as audio:
             digest.update(hashlib.file_digest(audio, 'sha256').digest())
@@ -248,7 +249,9 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
 
 def encode(work, pdf, i, folder, version=RENDER_VERSION):
     stem, chapter, plan, paths, language, narrator = render_inputs(work, i, folder, version)
-    if all(stem.with_suffix(ext).exists() for ext in ('.json', '.wav', '.mp4')) and (
+    slides = all(p['kind'] == 'slide' for p in plan)
+    extensions = ('.json', '.wav', '.mp4', '.mix.wav') if slides else ('.json', '.wav', '.mp4')
+    if all(stem.with_suffix(ext).exists() for ext in extensions) and (
         i or (folder / 'poster.png').exists()
     ):
         return stem
@@ -267,7 +270,7 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
         '-pix_fmt',
         'rgb24',
         '-s',
-        '1280x720',
+        '1920x1080' if slides else '1280x720',
         '-r',
         str(FPS),
         '-i',
@@ -279,7 +282,7 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
         '-preset',
         'veryfast',
         '-crf',
-        '19',
+        '16' if slides else '19',
         '-pix_fmt',
         'yuv420p',
         '-an',
@@ -287,8 +290,16 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
     ]
     frames = 0
     rows = []
-    with wave.open(str(stem.with_suffix('.wav')), 'wb') as wav, sp.Popen(cmd, stdin=sp.PIPE) as proc:
+    with (
+        ExitStack() as stack,
+        wave.open(str(stem.with_suffix('.wav')), 'wb') as wav,
+        sp.Popen(cmd, stdin=sp.PIPE) as proc,
+    ):
         wav.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
+        if slides:
+            from slide_sound import balanced_take
+            mix = stack.enter_context(wave.open(str(stem.with_suffix('.mix.wav')), 'wb'))
+            mix.setparams(wav.getparams())
         for j, (p, path) in enumerate(zip(plan, paths)):
             raw, seconds, n = timing(path, p, j == len(plan) - 1, language, narrator)
             wav.writeframes(raw)
@@ -304,6 +315,9 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
                     label=p['label'],
                 )
             )
+            if slides:
+                audio, rows[-1]['sound'] = balanced_take(raw, RATE)
+                mix.writeframes(audio)
             # Reveal the illustration once per page and again for explicit figure cues.
             show = (
                 figure
@@ -323,7 +337,7 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
                 alignment = align_pcm(work, raw[:2 * round(seconds * RATE)], RATE, p['speech'])
                 words = alignment['words']
                 presenter = Slide(pdf, chapter['page'] - 1, p['label'], j, len(plan),
-                                  p['speech'], p.get('focus_lines'), words, seconds)
+                                  p['speech'], p.get('focus_lines'), words, seconds, width=1920 if slides else 1280)
                 rows[-1]['wordTrack'] = words
                 rows[-1]['wordSpots'] = len(presenter.spots)
                 rows[-1]['speechTrack'] = speech_track(p['speech'], words, seconds)
@@ -386,6 +400,10 @@ def publish(work, pdf, key):
     duration = frames / FPS
     for ext in ('.mp4', '.wav'):
         (folder / f'{ext}.list').write_text(''.join(f"file '{p.name}{ext}'\n" for p in paths))
+    audio_list = '.wav.list'
+    if all(path.with_suffix('.mix.wav').exists() for path in paths):
+        audio_list = '.mix.wav.list'
+        (folder / audio_list).write_text(''.join(f"file '{p.name}.mix.wav'\n" for p in paths))
     cmd = [
         ffmpeg(),
         '-loglevel',
@@ -398,7 +416,7 @@ def publish(work, pdf, key):
         '-f',
         'concat',
         '-i',
-        '.wav.list',
+        audio_list,
         '-map',
         '0:v',
         '-map',

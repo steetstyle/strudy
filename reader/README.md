@@ -283,7 +283,7 @@ açıklama ekler ve ikinci geçişte gözden geçirir. Ana metin korunur. Her pa
 örneklerdeki hesapları ve benzetmeleri ayrıca denetle.
 
 Türkçede varsayılan kadın sesi `--narrator v0` ham kaydı korur. Her paragrafın
-bütün ses örnekleri aynı sırada ve aynı düzeyde kullanılır. Yalnızca ayrı
+bütün ses örnekleri bölüm WAV dosyasında aynı sırada ve aynı düzeyde kalır. Yalnızca ayrı
 kayıtların arasına sessizlik eklenir. MP4'e aktarılırken ses AAC'ye kodlanır.
 Kayıpsız ses için `render` klasöründeki bölüm WAV dosyaları kullanılabilir.
 `--narrator v2` farklı bir kadın sesidir. Bu profilde konuşma hızı, perde
@@ -346,7 +346,15 @@ PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/
 
 `python reader/illustrated.py Sunum.pdf --slides --narrator v0` metin katmanı
 bulunan Türkçe bir sunumu sayfa sırasını koruyarak seslendirir. Her sayfanın
-özgün görüntüsü ve denklemleri korunur. Modelin seçtiği sözler PDF içinde
+özgün görüntüsü ve denklemleri korunur. Slaytlar PDF'den 1920×1080 çizilir.
+Strudy'de isteğe bağlı altyazılar görüntünün altında kısa gruplar halinde görünür.
+Slayt videosu ve M4A için FFmpeg EBU R128 ölçümüne göre her kayda tek bir
+sabit kazanç uygulanır. Hedef −21 LUFS, tepe sınırı kodlama öncesi −2 dBTP,
+azami artış 8 dB'dir. Ölçülemeyecek kadar kısa veya sessiz kayıtlar korunur.
+`render` içindeki `*.mix.wav` dosyaları bu sesi, `.wav.list` ise değişmemiş
+bölüm kayıtlarını verir. Zamanlar ve konuşma hızı değişmez.
+
+Modelin seçtiği sözler PDF içinde
 bulunursa üzerleri işaretlenir. Bu mod başlık ve gövdeyi satır düzeninden
 tahmin eder. Metin çıkarımında kaybolan matematik işaretlerini ve tablolardaki
 satır ilişkilerini özellikle kontrol et. Yalnızca taslak için `--script-only` ekle.
