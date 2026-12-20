@@ -46,11 +46,11 @@ def obj(**fields):
     return dict(type='object', properties=fields, required=list(fields), additionalProperties=False)
 
 
-def ask(prompt, data, schema, seed, budget=4096):
+def ask(prompt, data, schema, seed, budget=4096, limit=4800, model=MODEL):
     messages = [dict(role='system', content=prompt),
                 dict(role='user', content=json.dumps(data, ensure_ascii=False))]
-    reply = local_post('chat', dict(model=MODEL, think=False, stream=False, format=schema,
-                       options=dict(temperature=.25, seed=seed, num_ctx=budget, num_predict=4800),
+    reply = local_post('chat', dict(model=model, think=False, stream=False, format=schema,
+                       options=dict(temperature=.25, seed=seed, num_ctx=budget, num_predict=limit),
                        messages=messages), timeout=360)
     return json.loads(reply['message']['content'])
 
@@ -320,6 +320,25 @@ def render(work, script, key, root):
     print(dest/'video.mp4')
 
 
+def visual_mode(requested, language):
+    from importlib.util import find_spec
+    if requested != 'auto':
+        return requested
+    return 'manim' if language == 'tr' and find_spec('manim') else 'svg'
+
+
+def motion_model(requested):
+    if requested:
+        return requested
+    # The local planner verifies model identity again before passing any text.
+    large = 'qwen3-coder-next'
+    try:
+        writer_identity(large)
+    except (OSError, ValueError):
+        return MODEL
+    return large
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pdf', type=Path)
@@ -327,22 +346,70 @@ def main():
     parser.add_argument('--source-language', help='ISO language override, e.g. en')
     parser.add_argument('--target-language', help='Translate the completed script only if different')
     parser.add_argument('--script-only', action='store_true')
-    parser.add_argument('--visuals', choices=['svg', 'basic'], default='svg',
-                        help='Generate layered SVG illustrations or use built-in diagrams')
+    parser.add_argument('--visuals', choices=['auto', 'manim', 'svg', 'basic'], default='auto',
+                        help='Manim CE with SVG fallback (Turkish), layered SVG, or built-in diagrams')
+    parser.add_argument('--motion-model', help='Local Ollama model for Manim scene planning')
+    parser.add_argument('--rehearse', action='store_true', help='Polish Turkish speech before recording')
+    parser.add_argument('--narrator',choices=['v0','v2'],default='v0',help='Turkish voice: lively or calm')
+    parser.add_argument('--no-primer',action='store_true',help='Skip the beginner planning pass')
+    parser.add_argument('--slides', action='store_true',help='Preserve original Turkish PDF slides and highlight spoken text')
     parser.add_argument('--short-tr', action='store_true', help='Explicit Turkish mini lesson')
     args = parser.parse_args()
+    if args.slides:
+        from slide_lecture import manuscript
+        from narrative_video import publish
+        if args.short_tr or args.rehearse or args.visuals!='auto' or any(lang not in (None,'tr') for lang in (args.source_language,args.target_language)):
+            parser.error('--slides uses the original Turkish deck and its own narration pass')
+        work,key=manuscript(args.pdf)
+        write_json(work/'outline.json',dict(read_json(work/'outline.json'),narrator=args.narrator))
+        if not args.script_only:
+            subprocess.run([args.python,Path(__file__).with_name('illustrated_paragraphs.py'),work,'tr',args.narrator],check=True)
+            publish(work,args.pdf,key)
+        return
     if not args.short_tr:
         from lesson_language import manuscript
         from narrative_video import publish
         work, key = manuscript(args.pdf, args.source_language, args.target_language)
+        language = read_json(work/'outline.json')['language']
+        args.visuals = visual_mode(args.visuals, language)
+        if language != 'tr' and (args.rehearse or args.visuals == 'manim'):
+            parser.error('--rehearse and --visuals manim require Turkish narration')
+        if args.rehearse:
+            from presentation import prepare
+            prepare(work, work/'talk')
+            work = work/'talk'
+        if language == 'tr':
+            if not args.script_only:
+                from presentation import remove_repeats
+                remove_repeats(work)
+            if not args.no_primer:
+                from teaching_plan import prepare
+                prepare(work,work/'beginner')
+                work=work/'beginner'
+            write_json(work/'outline.json',dict(read_json(work/'outline.json'),narrator=args.narrator))
+        elif args.narrator != 'v0':
+            parser.error('--narrator v2 requires Turkish narration')
         print(work, flush=True)
         if not args.script_only:
-            language = read_json(work/'outline.json')['language']
-            subprocess.run([args.python, Path(__file__).with_name('illustrated_paragraphs.py'), work, language],
+            subprocess.run([args.python, Path(__file__).with_name('illustrated_paragraphs.py'), work, language,args.narrator],
                            check=True)
-            if args.visuals == 'svg':
-                from narrative_svg import illustrate
+            if args.visuals in ('manim', 'svg'):
+                if language == 'tr':
+                    from presentation_svg import illustrate
+                else:
+                    from narrative_svg import illustrate
                 illustrate(work, range(len(read_json(work/'parts.json'))))
+                if args.visuals == 'manim':
+                    from motion_plan import plan_motion, review_motion
+                    indices = range(len(read_json(work/'parts.json')))
+                    args.motion_model = motion_model(args.motion_model)
+                    plan_motion(work, indices, args.motion_model)
+                    review_motion(work, indices, args.motion_model, args.pdf)
+                    write_json(work/'outline.json', dict(read_json(work/'outline.json'),
+                                                         motionModel=args.motion_model))
+            if language == 'tr' and args.visuals != 'basic':
+                from narrative_video import export_boards
+                export_boards(work, work/'boards.zip')
             publish(work, args.pdf, key)
         return
     if args.target_language or args.source_language or args.script_only:

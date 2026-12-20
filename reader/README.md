@@ -271,18 +271,48 @@ sahne türleri ve etiketler belge dilinde hazırlanıp `source.json` dosyasına 
 Farklı bir hedef dil seçildiğinde çeviri bu aşamadan sonra, ses ve video üretiminden
 önce yapılır. Sayısal ifadeler paragraf bazında karşılaştırılır. Model başlık, etiket ve konuşma çevirisini denetler. Aynı dilin bölgesel
 kodları eşdeğer sayılır. Dil algılama hatalarını `--source-language` ile düzelt.
-Varsayılan `--visuals svg` seçeneğinde yerel metin modeli nesneleri, işlemi ve
-sonucu gösteren üç SVG katmanı yazar. Etiket ve özellik izin listesi uygulanır.
-Model okları ve etiketleri konuşmayla karşılaştırır. Kabul edilen çizimler
-`--script-only` çıktısıyla aynı dizinin `svg/` alt klasöründe önbelleğe alınır.
-Çizim üç denemede de doğrulanamazsa ilgili parça yerleşik şemayı kullanır.
-`--visuals basic` tüm çizimler için bu daha hızlı yolu seçer.
+Türkçe anlatımda `--rehearse` seçeneğiyle yerel model konuşmayı önceki ve
+sonraki paragrafla birlikte yeniden kurar. Çok benzeyen komşu paragraflarda
+modelin tekrar olarak işaretlediği ifadeler elenir. Kesin metin karşılaştırması
+gerektiğinde kaynak ve hazırlanan konuşma metnini ayrıca incele.
+
+Uzun Türkçe derste model, ses ve çizimlerden önce her parça için gerekli ön bilgiyi,
+örneği, işlemi ve gözlenebilir sonucu planlar. Gerekli gördüğü yerlerde kısa bir
+açıklama ekler ve ikinci geçişte gözden geçirir. Ana metin korunur. Her paragrafın
+üç ekranı aynı konuşmaya bağlanır. `--no-primer` bu adımı kapatır. Üretilen
+örneklerdeki hesapları ve benzetmeleri ayrıca denetle.
+
+Türkçede varsayılan kadın sesi `--narrator v0` ham kaydı korur. Her paragrafın
+bütün ses örnekleri aynı sırada ve aynı düzeyde kullanılır. Yalnızca ayrı
+kayıtların arasına sessizlik eklenir. MP4'e aktarılırken ses AAC'ye kodlanır.
+Kayıpsız ses için `render` klasöründeki bölüm WAV dosyaları kullanılabilir.
+`--narrator v2` farklı bir kadın sesidir. Bu profilde konuşma hızı, perde
+ve sessiz aralıklar otomatik ayarlanır. Her iki profilde de görsel geçişler
+yakındaki duraklara göre ayarlanır. Adım zamanları tahminidir.
+
+Varsayılan `--visuals auto` seçimi Türkçe anlatımda kuruluysa Manim CE'yi, diğer
+durumlarda SVG'yi kullanır. Manim için yerel `qwen3-coder-next` kuruluysa o seçilir.
+Bulunamazsa metin modeli kullanılır. Otomatik model indirilmez. Türkçe
+çizimler çalışma klasöründeki `boards.zip` dosyasına da kaydedilir.
+
+`--visuals svg` modunda Türkçe anlatım için üç aşamalı, konuşmayla
+eşleştirilmiş çizimler hazırlanır. Diğer dillerde katmanlı SVG denetimi kullanılır.
+`--visuals basic` yerleşik şemaları seçer. Türkçe için `--visuals manim`
+ek olarak yerel modelden hareket planı alır. Model seçimini `--motion-model`
+ile değiştirebilirsin. Modelin ürettiği Python çalıştırılmaz. Sahne türü, etiketler
+ve nesneler arası bağlantılar denetlenir. Uygun bir plan alınamazsa ilgili sahne
+SVG olarak kalır. Oynatıcıda adım düğmeleri tahmini konuşma konumuna gider.
+
+Manim CE için macOS'ta `brew install cairo pango pkgconf` ve ana Python ortamında
+`uv pip install manim==0.22.1` kullan. Alternatif olarak sistem bağımlılıklarından
+sonra `STRUDY_MANIM=1 bash scripts/setup-mac.sh` çalıştır.
+
 Model ve PDF metin çıkarımı özellikle formülleri, görselleri ve tabloları yanlış
 yorumlayabilir. Animasyonlar şematiktir. Her ayrıntının aktarıldığını doğrulamak
 için metni özgün belgeyle karşılaştır.
 
 ```bash
-python reader/illustrated.py sources/p03_vaswani2017.pdf --target-language tr
+python reader/illustrated.py sources/p03_vaswani2017.pdf --target-language tr --rehearse --visuals manim
 python reader/illustrated.py sources/p03_vaswani2017.pdf --script-only
 python reader/illustrated.py sources/p03_vaswani2017.pdf --short-tr
 ```
@@ -296,6 +326,12 @@ komutu seçilen parçaları doğrudan Türkçe ve İngilizce taslak üzerinden T
 `--short-tr` ayrı bir beş sahnelik Türkçe önizlemedir. En fazla 40 sayfanın
 ilk 780 karakterinden örnekler seçer.
 
+Türkçe videoyu oluşturduktan sonra `python reader/lecture_audit.py KLASÖR`
+komutuna üretim klasörünü ver. `voice-audit.json` içinde ham ve işlenmiş
+kayıtların tahmini perde, ses düzeyi ve hız dağılımlarını karşılaştırabilirsin.
+Bölüm sınırındaki perde farkı, komşu paragrafların ortanca frekanslarından
+yarım ses cinsinden hesaplanır. Bu ölçüm dinleme kalitesini tek başına göstermez.
+
 İsteğe bağlı ses denetimi için ana ortamda PyTorch ve Transformers ile yerel Whisper
 ağırlıkları gerekir. Aşağıdaki komut son MP4'ü çözer ve bölüm metinlerini tekrar
 tanıtır. Karakter hata oranı %15'i geçen parçaları listeler ve 1 ile çıkar.
@@ -305,3 +341,32 @@ Sayıların rakamla yazılması gibi biçim farkları da uyarı oluşturabilir.
 hf download openai/whisper-large-v3-turbo
 PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/illustrated/full_*
 ```
+
+### Özgün slaytları seslendirme
+
+`python reader/illustrated.py Sunum.pdf --slides --narrator v0` metin katmanı
+bulunan Türkçe bir sunumu sayfa sırasını koruyarak seslendirir. Her sayfanın
+özgün görüntüsü ve denklemleri korunur. Modelin seçtiği sözler PDF içinde
+bulunursa üzerleri işaretlenir. Bu mod başlık ve gövdeyi satır düzeninden
+tahmin eder. Metin çıkarımında kaybolan matematik işaretlerini ve tablolardaki
+satır ilişkilerini özellikle kontrol et. Yalnızca taslak için `--script-only` ekle.
+
+Slayt yazarı her çağrıda tüm PDF metnini, varsa tam taslağı, o ana kadarki
+konuşmanın tamamını ve odaktaki sayfayı alır. Görsel sayfalar yerel olarak
+videoya çizilir. Metin modeline PDF görüntüleri gönderilmez. Modelin
+bildirdiği bağlam kapasitesi güvenli girdi tahminini karşılamazsa işlem
+açıklayıcı hatayla durur. Konsoldaki `context` satırı işlenen girdi token
+sayısını ve istenen pencereyi gösterir. Anlatımda gereksiz soru ve bölüm
+duyuruları saptanırsa modele düzeltme verilir. Bu kontrol fiziksel doğruluğu
+veya sayısal eşleşmeyi tek başına kanıtlamaz.
+
+Yoğun sayısal tablolarda (en az üç ardışık satırda beşer sayısal değer)
+her satır için ayrı bir konuşma üretilir. Sayı dizisi tutmazsa önce ilgili
+satır yeniden istenir. Gerekirse model hücreler arasındaki sözleri üretir
+ve program sayıları kaynaktaki sırayla yerleştirir. Bu yöntem düz metne
+aktarılan PDF sütunlarının sırasına bağlıdır. Model, konuşma cümlesi için
+o sayfadaki numaralı satırlar arasından seçim yapar. Satır devamları, matematik
+ifadeleri ve tablo değerleri PDF konumlarından gruplanır. Yalnız ilk ortak
+sözcüğe göre seçim yapılmaz. Altyazı, metin ve slayttaki vurgu zamanlaması
+hece dağılımı ve kayıttaki duraklamalardan tahmin edilir. Konuşmadaki hız
+değişimleri ve PDF satır sırası nedeniyle işaretler kayabilir.

@@ -7,15 +7,17 @@ import re
 import sys
 import time
 
-VOICE = (
-    'A native Turkish female science audio book narrator in her mid thirties, rich warm velvety lower '
-    'register, gentle smile and thoughtful curiosity, unhurried conversational pace, clear soft Istanbul '
-    'diction, intimate dry studio recording'
-)
-SAMPLE = (
-    'Şimdi bir düşün. Bir cümlenin sonuna geldiğinde, başındaki kelimeyi nasıl hatırlıyorsun? '
-    'İşin güzel tarafı, bu bağlantıyı görebiliyoruz.'
-)
+VOICE = 'Young adult female Turkish podcast host with a clear, warm, melodious voice. Friendly, thoughtful and engaging, quiet confidence. Natural Istanbul Turkish. Slow measured pace, precise consonants.'
+SAMPLE = 'Bir cümleyi okurken kelimelerin birbirine nasıl bağlandığını hiç düşündün mü? Gel, birlikte küçük bir örneğe bakalım.'
+
+
+VOICES = {
+    'v0': (
+        'A native Turkish woman, warm and clear Istanbul Turkish. An experienced female science teacher in her thirties, patient and curious. Gentle mid register. Speaks slowly to one beginner with subtle emphasis and natural breathing. Clean studio voice.',
+        132,
+    ),
+    'v2': (VOICE, 81),
+}
 
 
 def blocks(chapter):
@@ -40,11 +42,24 @@ def blocks(chapter):
             yield dict(p, speech=buf)
 
 
-def clip(work, text):
-    return work / (hashlib.sha256((VOICE + SAMPLE + text).encode()).hexdigest() + '.wav')
+def pronunciation(text, language='tr'):
+    """Phonetic hints for the Turkish voice only. Keep written names on screen."""
+    if language != 'tr':
+        return text
+    text = re.sub(r'["“]?␣m["”]?', "başında boşluk olan me", text)
+    text = text.replace('␣', 'boşluk')
+    text = re.sub(r"\bDecider[’']de\b", "Disaydır'da", text)
+    text = re.sub(r'\bDecider\b', 'Disaydır', text)
+    return re.sub(r'\bQwen\b', 'Kuen', text)
 
 
-def speak(work, language='tr'):
+def clip(work, text, narrator='v0', language='tr'):
+    text = pronunciation(text, language)
+    profile, _ = VOICES[narrator]
+    return work / (hashlib.sha256((profile + SAMPLE + text).encode()).hexdigest() + '.wav')
+
+
+def speak(work, language='tr', narrator='v0'):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
@@ -53,9 +68,10 @@ def speak(work, language='tr'):
 
     model = load(snapshot_download('mlx-community/VoxCPM2-4bit', local_files_only=True))
     ref = work / 'narrator.wav'
-    mx.random.seed(102)
+    profile, seed = VOICES[narrator]
+    mx.random.seed(seed if language == 'tr' else 103)
     if language == 'tr':
-        sample, profile = SAMPLE, VOICE
+        sample = SAMPLE
     elif language == 'en':
         sample = "Think about the last sentence you heard. How did you make sense of it? Let's explore that together."
         profile = 'A warm English science podcast narrator, natural, curious and thoughtful, unhurried, clear articulation.'
@@ -76,18 +92,18 @@ def speak(work, language='tr'):
             time.sleep(2)
         for j, p in enumerate(blocks(json.loads(path.read_text()))):
             text = p['speech']
-            dest = clip(work, text)
+            dest = clip(work, text, narrator, language)
             if dest.exists():
                 continue
             for n in range(3):
-                mx.random.seed(812 + i * 97 + j + n * 10000)
+                mx.random.seed(812 + n * 10000)
                 a = next(
                     model.generate(
-                        text=text,
+                        text=pronunciation(text, language),
                         ref_audio=str(ref),
-                        inference_timesteps=7 + n * 2,
+                        inference_timesteps=10 + n * 2,
                         cfg_value=2.1,
-                        max_tokens=580,
+                        max_tokens=840,
                     )
                 )
                 x = np.asarray(a.audio).flatten()
@@ -96,7 +112,7 @@ def speak(work, language='tr'):
                     0.042 < seconds / len(text) < 0.16
                     and seconds < 45
                     and np.isfinite(x).all()
-                    and np.std(x) > 0.002
+                    and 0.002 < np.std(x) < 0.16
                 ):
                     tmp = dest.with_suffix('.tmp.wav')
                     sf.write(tmp, x, a.sample_rate)
@@ -109,4 +125,8 @@ def speak(work, language='tr'):
 
 
 if __name__ == '__main__':
-    speak(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else 'tr')
+    speak(
+        Path(sys.argv[1]),
+        sys.argv[2] if len(sys.argv) > 2 else 'tr',
+        sys.argv[3] if len(sys.argv) > 3 else 'v0',
+    )

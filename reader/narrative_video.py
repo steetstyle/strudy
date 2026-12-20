@@ -15,6 +15,7 @@ from studio_art import font, centered
 from illustrated import MODEL, stamp
 from illustrated_paragraphs import blocks, clip
 
+RENDER_VERSION = 'raw-v0-1'
 FPS = 12
 RATE = 48000
 W, H = 1280, 720
@@ -181,9 +182,22 @@ def diagram(pdf, page):
         return im
 
 
-def timing(source, p, last):
+def timing(source, p, last, language='tr', narrator='v0'):
     import soundfile as sf
 
+    if language == 'tr' and narrator == 'v0':
+        # Preserve the complete original 16-bit take. Only append inter-take silence.
+        pcm, rate = sf.read(source, dtype='int16')
+        if rate != RATE or pcm.ndim != 1 or not np.any(pcm):
+            raise ValueError('Invalid raw narration')
+        gap = 0.48 if last else 0.36 if p['speech'].endswith('?') else 0.26
+        frames = math.ceil((len(pcm) / rate + gap) * FPS)
+        count = frames * (rate // FPS)
+        return (
+            pcm.astype('<i2', copy=False).tobytes() + bytes(2 * (count - len(pcm))),
+            len(pcm) / rate,
+            frames,
+        )
     x, rate = sf.read(source, dtype='float32')
     assert rate == RATE and x.ndim == 1
     # Preserve low-volume consonants and breath around speech.
@@ -191,28 +205,57 @@ def timing(source, p, last):
     if not len(hot):
         raise ValueError('Silent paragraph')
     x = x[max(0, hot[0] - 4800) : hot[-1] + 7200]
-    x = x * min(0.92 / max(abs(x)), 0.094 / np.std(x))
-    gap = 1.05 if last else 0.88 if p['speech'].endswith('?') else 0.35
+    if language == 'tr':
+        from lecture_pacing import pace
+
+        x = pace(x, rate, p['speech'], narrator)
+    x = x - x.mean()
+    if language == 'tr':
+        # One linear gain per take. Keep peaks and breaths in their original ratio.
+        x *= min(0.086 / max(float(np.std(x)), 1.0e-5), 0.94 / max(float(np.max(np.abs(x))), 1.0e-5))
+    else:
+        x = 0.96 * np.tanh(x * (0.103 / max(float(np.std(x)), 1e-5)))
+    fade = np.linspace(0, 1, min(len(x) // 2, round(rate * 0.008)))
+    if len(fade):
+        x[: len(fade)] *= fade
+        x[-len(fade) :] *= fade[::-1]
+    gap = 0.38 if last else 0.28 if p['speech'].endswith('?') else 0.13
+    if language == 'tr':
+        gap = 0.55 if last else 0.43 if p['speech'].endswith('?') else 0.32
     frames = math.ceil((len(x) / rate + gap) * FPS)
     count = frames * (RATE // FPS)
     return (x * 32767).astype('<i2').tobytes() + bytes(2 * (count - len(x))), len(x) / rate, frames
 
 
-def encode(work, pdf, i, folder, version):
+def render_inputs(work, i, folder, version=RENDER_VERSION):
     chapter = read_json(work / f'final-{i:04}.json')
     plan = list(blocks(chapter))
-    paths = [clip(work, p['speech']) for p in plan]
-    digest = hashlib.sha256((version + str(chapter)).encode())
+    outline = read_json(work / 'outline.json')
+    language = outline.get('language', 'tr')
+    narrator = outline.get('narrator', 'v0')
+    paths = [clip(work, p['speech'], narrator, language) for p in plan]
+    digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
+    if any(p.get('kind')=='slide' for p in plan):
+        digest.update(b'slide-lines-3')
     for path in paths:
         with path.open('rb') as audio:
             digest.update(hashlib.file_digest(audio, 'sha256').digest())
     uid = digest.hexdigest()[:16]
     stem = folder / f'part-{i:04}-{uid}'
+    return stem, chapter, plan, paths, language, narrator
+
+
+def encode(work, pdf, i, folder, version=RENDER_VERSION):
+    stem, chapter, plan, paths, language, narrator = render_inputs(work, i, folder, version)
     if all(stem.with_suffix(ext).exists() for ext in ('.json', '.wav', '.mp4')) and (
         i or (folder / 'poster.png').exists()
     ):
         return stem
-    figure = diagram(pdf, chapter['page'])
+    figure = (
+        diagram(pdf, chapter['page'])
+        if any(p['kind'] != 'slide' and (not p.get('steps') or p.get('show_figure')) for p in plan)
+        else None
+    )
     cmd = [
         ffmpeg(),
         '-loglevel',
@@ -246,7 +289,7 @@ def encode(work, pdf, i, folder, version):
     with wave.open(str(stem.with_suffix('.wav')), 'wb') as wav, sp.Popen(cmd, stdin=sp.PIPE) as proc:
         wav.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
         for j, (p, path) in enumerate(zip(plan, paths)):
-            raw, seconds, n = timing(path, p, j == len(plan) - 1)
+            raw, seconds, n = timing(path, p, j == len(plan) - 1, language, narrator)
             wav.writeframes(raw)
             rows.append(
                 dict(
@@ -269,13 +312,42 @@ def encode(work, pdf, i, folder, version):
                 else None
             )
             layers = ()
-            if p.get('svg'):
+            presenter = None
+            if p['kind'] == 'slide':
+                from slide_lecture import Slide
+
+                samples = np.frombuffer(raw, dtype='<i2', count=round(seconds * RATE)).astype('float32')
+                presenter = Slide(pdf, chapter['page'] - 1, p['label'], j, len(plan),
+                                  p['speech'], p.get('focus_lines'), samples, RATE)
+                from slide_focus import speech_track
+                rows[-1]['speechTrack'] = speech_track(p['speech'], samples, RATE)
+                rows[-1]['focusTrack'] = [
+                    dict(fraction=start, focus=label) for start, _, label in presenter.track
+                ]
+            elif p.get('steps'):
+                from presentation_svg import Presentation
+
+                if p.get('motion'):
+                    from manim_board import Motion
+
+                    presenter = Motion(p, i, j, len(plan), figure if p.get('show_figure') else None)
+                else:
+                    presenter = Presentation(p, i, j, len(plan))
+                if language == 'tr':
+                    from lecture_pacing import align_reveals
+
+                    samples = np.frombuffer(raw, dtype='<i2', count=round(seconds * RATE)).astype('float32')
+                    presenter.cues = align_reveals(presenter.cues, samples, RATE)
+                rows[-1]['steps'] = [
+                    dict(fraction=frac, focus=step['focus']) for step, frac in zip(p['steps'], presenter.cues)
+                ]
+            elif p.get('svg'):
                 from narrative_svg import layers as rasterize
 
                 layers = list(rasterize(p['svg']))
             for f in range(n):
                 k = min(1, f / (seconds * FPS))
-                frame = art(p, i, j, k, len(plan), show, layers)
+                frame = presenter.frame(k) if presenter else art(p, i, j, k, len(plan), show, layers)
                 if not (i or j or f):
                     frame.save(folder / 'poster.png')
                 proc.stdin.write(frame.tobytes())
@@ -294,7 +366,7 @@ def publish(work, pdf, key):
     folder = work / 'render'
     folder.mkdir(exist_ok=True)
     total = len(read_json(work / 'parts.json'))
-    paths = [encode(work, pdf, i, folder, 'v1') for i in range(total)]
+    paths = [encode(work, pdf, i, folder) for i in range(total)]
     outline = read_json(work / 'outline.json')
     rows = []
     sections = []
@@ -330,7 +402,7 @@ def publish(work, pdf, key):
         '-c:a',
         'aac',
         '-b:a',
-        '128k',
+        '192k',
         '-movflags',
         'faststart',
         'video.mp4',
@@ -358,7 +430,14 @@ def publish(work, pdf, key):
     measured = [float(s['duration']) for s in check['streams']]
     if len(measured) != 2 or max(abs(t - duration) for t in measured) > 0.15:
         raise ValueError((measured, duration))
-    text = 'WEBVTT\n\n' + '\n\n'.join(f'{stamp(r["start"])} --> {stamp(r["end"])}\n{r["text"]}' for r in rows)
+    captions = []
+    for row in rows:
+        track = row.get('speechTrack') or [dict(fraction=0,text=row['text'])]
+        duration_s = row['end'] - row['start']
+        times = [row['start'] + t['fraction'] * duration_s for t in track] + [row['end']]
+        for t, start, end in zip(track, times, times[1:]):
+            captions.append(f'{stamp(start)} --> {stamp(end)}\n{t["text"]}')
+    text = 'WEBVTT\n\n' + '\n\n'.join(captions)
     (folder / 'captions.vtt').write_text(text + '\n', encoding='utf-8')
     title = outline['title']
     (folder / 'transcript.txt').write_text(
@@ -372,6 +451,8 @@ def publish(work, pdf, key):
     )
     root = OUTPUT / 'updated/illustrated'
     url = f'/output/updated/illustrated/{key}/'
+    # Changing a recording or focus cue must invalidate previously buffered media.
+    revision = hashlib.sha256(''.join(part.name for part in paths).encode()).hexdigest()[:16]
     language = outline.get('language', 'tr')
     lesson = dict(
         illustrated=True,
@@ -379,14 +460,17 @@ def publish(work, pdf, key):
         language=language,
         sourceLanguage=outline.get('source'),
         title=title,
+        revision=revision,
         video=url + 'video.mp4',
         poster=url + 'poster.png',
         captions=url + 'captions.vtt',
         model=MODEL + ' · VoxCPM2 · MLX',
+        narrator=outline.get('narrator'),
+        motionModel=outline.get('motionModel'),
         duration=duration,
         rows=rows,
         sections=sections,
-        audit=dict(sentences=len(rows), cues=len(rows), avError=abs(measured[0] - measured[1])),
+        audit=dict(sentences=len(rows), cues=len(captions), avError=abs(measured[0] - measured[1])),
     )
     write_json(folder / 'lesson.json', lesson)
     dest = root / key
@@ -399,3 +483,26 @@ def publish(work, pdf, key):
     prior = read_json(index) if index.exists() else []
     write_json(index, [dict(id=key, title=title, duration=duration)] + [e for e in prior if e['id'] != key])
     print(dest, round(duration, 2), len(rows), lesson['audit'], flush=True)
+
+
+def export_boards(work, dest):
+    """Write one standalone editable SVG per narrated block without including the source."""
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    temp = dest.with_suffix('.tmp.zip')
+    with ZipFile(temp, 'w', compression=ZIP_DEFLATED) as archive:
+        for i in range(len(read_json(work / 'parts.json'))):
+            plan = list(blocks(read_json(work / f'final-{i:04}.json')))
+            for j, p in enumerate(plan):
+                if p.get('motion'):
+                    from manim_board import Motion
+
+                    svg = Motion(p, i, j, len(plan)).svg(p['label'])
+                elif p.get('steps'):
+                    from presentation_svg import board
+
+                    svg = board(p['steps'])
+                else:
+                    continue
+                archive.writestr(f'{i + 1:02}/{j + 1:03}.svg', svg)
+    temp.replace(dest)

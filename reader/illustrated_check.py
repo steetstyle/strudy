@@ -11,6 +11,11 @@ from quality import distance
 def normalized(text, language='tr'):
     if language == 'tr':
         from narrative_numbers import spoken
+        from illustrated_paragraphs import pronunciation
+        text = pronunciation(text, language)
+        # Turkish ASR emits thousands with dots. A decimal such as 0.125
+        # must retain its fractional part.
+        text = re.sub(r'\b[1-9]\d{0,2}(?:\.\d{3})+\b', lambda m: m[0].replace('.', ''), text)
         text = spoken(text)
     return re.sub(r'[^a-zçğıöşü0-9]', '', text.replace('I', 'ı').replace('İ', 'i').lower().replace('â', 'a'))
 

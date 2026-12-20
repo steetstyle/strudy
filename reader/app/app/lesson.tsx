@@ -18,6 +18,7 @@ import { AppBar, Notice, openExternal, Picker, useSurface, Wrap } from "../src/u
 type Motion = { video: string; poster: string; frames: number };
 type Lesson = {
   illustrated?: boolean;
+  revision?: string;
   longForm?: boolean;
   language?: string;
   review?: Inspection;
@@ -26,7 +27,7 @@ type Lesson = {
   motionReview?: { judge: string; rows: { scene: number; time: number; style: string; verdict: string }[] };
   title: string; video: string; poster: string; captions: string; duration: number; model: string;
   sections: { label: string; start: number; question: string; route: { index: number; label: string }[] }[];
-  rows: { label?: string; evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
+  rows: { speechTrack?: { fraction: number; text: string }[]; focusTrack?: { fraction: number; focus: string }[]; steps?: { fraction: number; focus: string }[]; label?: string; evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
   audit: { sentences: number; cues: number; avError: number };
 };
 type Cut = "animated" | "revised" | "original" | "prior";
@@ -89,7 +90,8 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
   const animated = selected === "animated" || comparing;
   const prior = lesson.priorMotion;
   const source = comparing ? prior : selected === "animated" ? lesson.motion : lesson;
-  const movie = (before && review ? review.original : source?.video) ?? lesson.video;
+  const versioned = (path: string) => lesson.revision ? path + (path.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(lesson.revision) : path;
+  const movie = (before && review ? review.original : source?.video) ?? versioned(lesson.video);
   const motionReport = animated ? lesson.motionReview : undefined;
   const flagged = motionReport?.rows.filter((r) => r.verdict !== "consistent") ?? [];
   const row = lesson.rows[index];
@@ -108,6 +110,12 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
     p.timeUpdateEventInterval = 0.1;
   });
   const update = useEvent(player, "timeUpdate");
+  const fraction = row ? ((update?.currentTime ?? row.start) - row.start) / Math.max(0.001, row.end - row.start) : 0;
+  const activeSentence = row?.speechTrack?.reduce((at, cue, i) => fraction >= cue.fraction ? i : at, 0) ?? 0;
+  const spoken = row?.speechTrack?.[activeSentence]?.text ?? row?.text;
+  const activeFocus = row?.focusTrack?.reduce((at, cue) => fraction >= cue.fraction ? cue.focus : at, "");
+  const activeStep = (row?.steps ?? []).reduce((at, step, i) =>
+    (update?.currentTime ?? 0) >= row.start + step.fraction * (row.end - row.start) ? i : at, 0);
   const status = useEvent(player, "statusChange");
   const playing = useEvent(player, "playingChange");
   function tick(t: number) {
@@ -162,7 +170,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
   const detail = { pathname: "/studio" as const, params: { id: doc, edition: "topics", t: String(row?.start ?? 0) } };
   if (quiz) return <Wrap className="py-4"><Quiz items={quizItems} end={() => practice(false)} /></Wrap>;
   return (
-    <Wrap className="gap-5 pt-4 md:flex-row">
+    <View className={lesson.longForm ? "mx-auto w-full max-w-screen-2xl gap-5 px-5 pt-5 lg:flex-row" : "mx-auto w-full max-w-5xl gap-5 px-4 pt-4 md:flex-row"}>
       <View className="flex-1 gap-3">
         {review && (
           <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -180,7 +188,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
           <VideoView key={movie} player={player} nativeControls contentFit="contain" style={{ width: "100%", aspectRatio: 16 / 9 }} accessibilityLabel={local ? lesson.title : "Narrated paper"} />
           {captions && row && (
             <View pointerEvents="none" className="absolute bottom-12 left-4 right-4 items-center">
-              <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">{row.text}</Text>
+              <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">{spoken}</Text>
             </View>
           )}
         </View>
@@ -196,7 +204,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
           <Button variant="secondary" disabled={index === lesson.rows.length - 1} onPress={() => seek(lesson.rows[index + 1].start + 0.035)}><Text>{local ? "Sonraki →" : "Next →"}</Text></Button>
         </View>
       </View>
-      <View className="gap-3 md:w-96">
+      <View className={lesson.longForm ? "gap-3 lg:w-80" : "gap-3 md:w-96"}>
         {review && inspecting ? (
           <InspectionPanel review={review} rows={lesson.rows} at={index} jump={locateScene} original={before} />
         ) : (
@@ -244,15 +252,30 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
                 ))}
               </View>
             ) : <Picker label="Jump to section" value={String(part)} options={lesson.sections.map((s, i) => ({ value: String(i), label: clock(s.start) + " · " + s.label }))} onChange={(v) => seek(lesson.sections[Number(v)].start)} />}
+            {row?.steps && (
+              <View className="gap-1">
+                {row.steps.map((step, i) => (
+                  <Button key={i} variant={i === activeStep ? "primary" : "secondary"} size="sm"
+                    aria-pressed={i === activeStep} onPress={() => {
+                      seek(row.start + step.fraction * (row.end - row.start) + 0.025);
+                      player.play();
+                    }}>
+                    <Text numberOfLines={1}>{(i+1) + "   " + step.focus}</Text>
+                  </Button>
+                ))}
+              </View>
+            )}
             {row && (
               <View className="gap-1 rounded-md bg-surface-3 p-3">
-                {lesson.longForm ? <Text variant="caption">{row.label}</Text> :
+                {lesson.longForm ? <Text variant="caption">{row.focusTrack ? "Sayfa " + row.page + (activeFocus ? " · " + activeFocus : "") : row.label}</Text> :
                 local ? <Text variant="caption">{row.page ? "Kaynak · PDF s. " + row.page : "Örnek soru"}</Text> :
                 <Button variant="link" className="self-start" onPress={() => router.push({ pathname: "/read", params: { id: doc, full: "1", src: String(row.src) } })}>
                   <Text>{"Open source · p. " + row.page}</Text><Icon as={ArrowUpRight} />
                 </Button>}
                 <Text className="text-reading">
-                  {row.text.split(/\s+/).map((w, i) => (
+                  {row.speechTrack?.length ? row.speechTrack.map((cue, i) => (
+                    <Text key={i} className={"text-reading " + (i === activeSentence ? "font-semibold text-on-surface-brand" : "")}>{cue.text + " "}</Text>
+                  )) : row.text.split(/\s+/).map((w, i) => (
                     <Text key={i} className={"text-reading " + (row.emphasis.some(([a, b]) => a <= i && i < b) ? "font-semibold text-on-surface-brand" : "")}>{w + " "}</Text>
                   ))}
                 </Text>
@@ -271,7 +294,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
             {!local && <Button variant="secondary" onPress={() => router.push(detail)}><Text>Map this passage</Text><Icon as={ArrowUpRight} /></Button>}
             <View className="flex-row flex-wrap gap-2">
               <Button variant="ghost" size="sm" onPress={() => openExternal(movie, doc + ".mp4")}><Icon as={Download} /><Text>MP4</Text></Button>
-              <Button variant="ghost" size="sm" onPress={() => openExternal(lesson.captions, doc + ".vtt")}><Icon as={Download} /><Text>{local ? "Altyazı" : "Captions"}</Text></Button>
+              <Button variant="ghost" size="sm" onPress={() => openExternal(versioned(lesson.captions), doc + ".vtt")}><Icon as={Download} /><Text>{local ? "Altyazı" : "Captions"}</Text></Button>
             </View>
             {local ? <Text variant="caption">{lesson.model}</Text> : <Collapsible>
               <CollapsibleTrigger asChild><Button variant="ghost" className="self-start"><Icon as={ChevronDown} /><Text>Production details</Text></Button></CollapsibleTrigger>
@@ -282,7 +305,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
           </>
         )}
       </View>
-    </Wrap>
+    </View>
   );
 }
 
@@ -341,7 +364,7 @@ export default function LessonScreen() {
             )}
           </Wrap>
         ) : (
-          <Screen key={lesson.video} lesson={lesson} initial={Math.max(0, Number(params.t) || 0)} reviewing={params.review === "1"} failed={error}
+          <Screen key={lesson.revision ?? lesson.video} lesson={lesson} initial={Math.max(0, Number(params.t) || 0)} reviewing={params.review === "1"} failed={error}
             restart={() => { ready(undefined); update("Starting review…"); check(true); }} />
         )}
       </ScrollView>
