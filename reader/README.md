@@ -359,6 +359,16 @@ bulunursa üzerleri işaretlenir. Bu mod başlık ve gövdeyi satır düzeninden
 tahmin eder. Metin çıkarımında kaybolan matematik işaretlerini ve tablolardaki
 satır ilişkilerini özellikle kontrol et. Yalnızca taslak için `--script-only` ekle.
 
+Video hazırlanırken yerel model, tüm sunumu ve son konuşma metnini ikinci
+kez değerlendirir. İlk satır seçimlerini görmeden her konuşma parçasına o
+sayfadan bir satır seçer. Eşleşme bulamazsa `-1` verebilir. İki seçim
+ayrıştığında metin, sayısal değerler, işlem ve PDF yerleşimi kontrol edilir.
+Destek bulunmazsa önceki vurguyu kaldırmak için `focusTrack` içine boş bir
+`focus` yazılır. Bir cümle içinde farklı satırlara geçiş yapılabilir.
+Bu denetim model ağırlıklarını değiştirmez. Sonuçlar çalışma klasöründe
+`focus-review/` altında saklanır. Her iki geçiş de aynı yanlış satırı
+seçebilir. Özellikle birbirine benzeyen satırlardaki vurguları kontrol et.
+
 Slayt yazarı her çağrıda tüm PDF metnini, varsa tam taslağı, o ana kadarki
 konuşmanın tamamını ve odaktaki sayfayı alır. Görsel sayfalar yerel olarak
 videoya çizilir. Metin modeline PDF görüntüleri gönderilmez. Modelin

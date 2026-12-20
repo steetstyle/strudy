@@ -238,7 +238,15 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
     if any(p.get('kind')=='slide' for p in plan):
         from slide_alignment import VERSION, REVISION
-        digest.update(('slide-hd-balanced-1'+VERSION+REVISION).encode())
+        digest.update(('slide-review-1'+VERSION+REVISION).encode())
+        checked = work / 'focus-review' / f'page-{i:04}.json'
+        if checked.exists():
+            decisions = read_json(checked)
+            if [p['speech'] for p in plan] != [p['speech'] for p in decisions]:
+                raise ValueError('Stale slide review')
+            for p, result in zip(plan, decisions, strict=True):
+                p['review'] = result['review']
+            digest.update(checked.read_bytes())
     for path in paths:
         with path.open('rb') as audio:
             digest.update(hashlib.file_digest(audio, 'sha256').digest())
@@ -337,7 +345,8 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
                 alignment = align_pcm(work, raw[:2 * round(seconds * RATE)], RATE, p['speech'])
                 words = alignment['words']
                 presenter = Slide(pdf, chapter['page'] - 1, p['label'], j, len(plan),
-                                  p['speech'], p.get('focus_lines'), words, seconds, width=1920 if slides else 1280)
+                                  p['speech'], p.get('focus_lines'), words, seconds, width=1920 if slides else 1280,
+                                  checks=p.get('review'))
                 rows[-1]['wordTrack'] = words
                 rows[-1]['wordSpots'] = len(presenter.spots)
                 rows[-1]['speechTrack'] = speech_track(p['speech'], words, seconds)
@@ -386,6 +395,10 @@ def publish(work, pdf, key):
     folder = work / 'render'
     folder.mkdir(exist_ok=True)
     total = len(read_json(work / 'parts.json'))
+    first = read_json(work / 'final-0000.json')
+    if any(p.get('kind') == 'slide' for p in first['paragraphs']):
+        from slide_review import prepare_review
+        prepare_review(work, pdf)
     paths = [encode(work, pdf, i, folder) for i in range(total)]
     outline = read_json(work / 'outline.json')
     rows = []

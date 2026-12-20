@@ -189,10 +189,20 @@ def regions(lines, indices, sentence=""):
                 groups.append([])
             groups[-1].append(box)
         if len(groups) == 2 and len(line) > 28 and not re.search(r"\d", line):
-            if re.search(r"şıkk|doğru şık", sentence, re.I):
-                groups = groups[-1:]
-            else:
-                groups = groups[:1]
+            from slide_review import terms
+
+            # Split at the actual glyph gap, never assume a preferred column.
+            glyphs = list(re.finditer(r"\S", line))
+            if len(glyphs) != len(chars):
+                continue
+            split = glyphs[len(groups[0])].start()
+            scores = [
+                len(terms(part) & terms(sentence))
+                for part in (line[:split], line[split:])
+            ]
+            if scores[0] == scores[1]:
+                continue
+            groups = [groups[scores.index(max(scores))]]
         box = bounds([b for g in groups for b in g])
         if box and box[3] - box[1] < 155:
             boxes.append(box)
@@ -321,7 +331,27 @@ def equation_focus(groups, line, sentence, previous):
     return [line]
 
 
-def focus_track(pdf, index, label, speech, ids, words, duration):
+def choice_mentions(lines, choices, speech):
+    # Prefer the explicit option name. For spoken values, do not match the
+    # "dokuz virgül sekiz" suffix inside "on dokuz virgül sekiz".
+    hits = []
+    tens = "on yirmi otuz kırk elli altmış yetmiş seksen doksan".split()
+    for i, number in choices:
+        name = lines[i][0][0]
+        match = re.search(r"\b" + name + r"\s+şıkk", speech, re.I)
+        if not match and sum(n == number for _, n in choices) == 1:
+            for m in re.finditer(r"\b" + re.escape(number) + r"\b", speech, re.I):
+                prefix = speech[: m.start()].lower().split()
+                if prefix and prefix[-1] in tens:
+                    continue
+                match = m
+                break
+        if match:
+            hits.append((match.start(), i))
+    return sorted(hits)
+
+
+def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
     lines = layout(pdf, index)
     if not ids or not words:
         hits = exact_lines(lines, label)
@@ -342,8 +372,29 @@ def focus_track(pdf, index, label, speech, ids, words, duration):
         if (m := re.match(r"^[A-E]\s+(\d+(?:,\d+)?)\b", text))
     ]
     out = []
-    for cue, line in zip(cues, ids):
+    pairs = zip(cues, ids)
+    if checks is not None:
+        from slide_review import verified_cues
+
+        pairs = verified_cues(lines, speech, words, duration, ids, checks, formulas)
+    for cue, line in pairs:
         start, s = cue["fraction"], cue["text"]
+        candidates = {line, cue.get("original"), cue.get("check")}
+        if len(choices) >= 3 and candidates.intersection(dict(choices)):
+            hits = choice_mentions(lines, choices, s)
+            if hits:
+                for pos, i in hits:
+                    t = word_start(words, cue["offset"] + pos, duration)
+                    boxes = regions(lines, [i])
+                    if not out or out[-1][1] != boxes:
+                        out.append((t, boxes, lines[i][0]))
+                previous = []
+                continue
+        if line == -1:
+            if not out or out[-1][1]:
+                out.append((start, [], ""))
+            previous = []
+            continue
         previous = equation_focus(formulas, line, s, previous)
         if previous:
             boxes = [formulas[i][2] for i in previous]
@@ -356,17 +407,7 @@ def focus_track(pdf, index, label, speech, ids, words, duration):
                     )
                 )
             continue
-        if len(choices) >= 3 and line in dict(choices):
-            matches = [(s.find(num), i) for i, num in choices if num in s]
-            if len(matches) > 1:
-                for pos, i in sorted(matches):
-                    t = word_start(words, cue["offset"] + pos, duration)
-                    if not out and pos == min(matches)[0]:
-                        header = max(0, choices[0][0] - 1)
-                        out.append((start, regions(lines, [header]), lines[header][0]))
-                    out.append((t, regions(lines, [i]), lines[i][0]))
-                continue
-        if table:
+        if table and checks is None:
             scores = {}
             for i, (text, _) in enumerate(lines):
                 if text in table:
@@ -387,7 +428,9 @@ def focus_track(pdf, index, label, speech, ids, words, duration):
         if len(boxes) > 1 and all(b[1] < boxes[0][3] for b in boxes):
             boxes = [bounds(boxes)]
         if not out or boxes != out[-1][1]:
-            out.append((start, boxes, " ".join(lines[j][0] for j in chosen)))
+            out.append(
+                (start, boxes, " ".join(lines[j][0] for j in chosen) if boxes else "")
+            )
     return out
 
 

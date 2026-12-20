@@ -462,13 +462,14 @@ class Slide:
         words=None,
         duration=0,
         width=1280,
+        checks=None,
     ):
         from slide_focus import focus_track, layout, word_spots
 
         self.image = page_image(pdf, index, width)
         self.duration = duration
         self.scale = width / 1280
-        self.track = focus_track(pdf, index, label, speech, ids, words, duration)
+        self.track = focus_track(pdf, index, label, speech, ids, words, duration, checks)
         self.spots = word_spots(
             layout(pdf, index), self.track, speech, words or [], duration
         )
