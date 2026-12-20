@@ -7,6 +7,17 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "nativewind-env.d.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules", ".kit", "dist", "src/*.test.ts"]
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "nativewind-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".kit",
+    "dist",
+    "src/*.test.ts"
+  ]
 }
