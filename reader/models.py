@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CACHE  # .env'i de yükler
+import common  # noqa: F401  # .env'i de yükler
 
 OLLAMA = 'http://127.0.0.1:11434'
 VOICE_REPOS = {'voxcpm': 'openbmb/VoxCPM2', 'ming': 'inclusionAI/Ming-3.0-tts-0.5b', 'kokoro': 'hexgrad/Kokoro-82M'}
@@ -124,6 +124,21 @@ def main() -> int:
                 print(f'  eksik      {repo}')
         else:
             hf_fetch(repo)
+
+    from slide_alignment import MODEL as turkish_model, model_path
+    from huggingface_hub.errors import LocalEntryNotFoundError
+    try:
+        path = Path(model_path(offline=True))
+        if not all((path / name).is_file() for name in ('model.safetensors', 'config.json', 'vocab.json', 'preprocessor_config.json')):
+            raise FileNotFoundError(path)
+        print(f'  hazır      {turkish_model}')
+    except (LocalEntryNotFoundError, FileNotFoundError):
+        if a.check:
+            missing.append(turkish_model)
+            print(f'  eksik      {turkish_model}')
+        else:
+            room(420 * 2**20, turkish_model)
+            model_path(offline=False)
 
     if clip_missing():
         if a.check:

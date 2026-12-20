@@ -458,13 +458,16 @@ class Slide:
         total,
         speech="",
         ids=None,
-        samples=None,
-        rate=48000,
+        words=None,
+        duration=0,
     ):
-        from slide_focus import focus_track
+        from slide_focus import focus_track, layout, word_spots
 
         self.image = page_image(pdf, index)
-        self.track = focus_track(pdf, index, label, speech, ids, samples, rate)
+        self.track = focus_track(pdf, index, label, speech, ids, words, duration)
+        self.spots = word_spots(
+            layout(pdf, index), self.track, speech, words or [], duration
+        )
         self.position = position
         self.total = total
 
@@ -473,7 +476,9 @@ class Slide:
 
         image = self.image.copy()
         d = ImageDraw.Draw(image, "RGBA")
-        _, boxes, _ = next(v for v in reversed(self.track) if v[0] <= progress)
+        _, boxes, _ = next(
+            (v for v in reversed(self.track) if v[0] <= progress), (0, [], "")
+        )
         for l, t, r, b in boxes:
             d.rounded_rectangle(
                 (l - 6, t - 4, r + 6, b + 5), 5, fill=(255, 185, 32, 57)
@@ -481,6 +486,13 @@ class Slide:
             d.rounded_rectangle(
                 (l - 12, t - 3, l - 8, b + 4), 2, fill=(233, 123, 12, 255)
             )
+        for start, end, (left, top, right, bottom) in self.spots:
+            if start <= progress < end:
+                d.rounded_rectangle(
+                    (left - 1, bottom + 1, right + 1, bottom + 4),
+                    1,
+                    fill=(234, 116, 16, 245),
+                )
         d.rectangle((0, 715, 1280, 719), fill=(130, 150, 184, 80))
         d.rectangle(
             (0, 715, 1280 * (self.position + progress) / self.total, 719),

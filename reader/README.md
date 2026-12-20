@@ -367,6 +367,14 @@ ve program sayıları kaynaktaki sırayla yerleştirir. Bu yöntem düz metne
 aktarılan PDF sütunlarının sırasına bağlıdır. Model, konuşma cümlesi için
 o sayfadaki numaralı satırlar arasından seçim yapar. Satır devamları, matematik
 ifadeleri ve tablo değerleri PDF konumlarından gruplanır. Yalnız ilk ortak
-sözcüğe göre seçim yapılmaz. Altyazı, metin ve slayttaki vurgu zamanlaması
-hece dağılımı ve kayıttaki duraklamalardan tahmin edilir. Konuşmadaki hız
-değişimleri ve PDF satır sırası nedeniyle işaretler kayabilir.
+sözcüğe göre seçim yapılmaz. Türkçe slaytlarda `python reader/models.py` ile kurulan
+`ceyda/wav2vec2-base-760-turkish` modeli, son PCM kaydını Türkçe okuyuşla
+CTC üzerinden hizalar. Kelime başlangıç ve bitişleri 20 ms aralıklı ses
+karelerinden çıkarılır. Bunlar model ölçümüdür, özellikle kısaltma ve
+sembollerde gerçek ses sınırlarıyla farklılık gösterebilir.
+
+`lesson.json` içinde her satırın `wordTrack` alanında `start` ve `end` satır
+başlangıcına göre saniye, `index` boşlukla ayrılmış kelime sırası, `offset`
+metin içindeki karakter konumudur. Vurgu ve altyazılar aynı saatten üretilir.
+Akustik hizalama yapılamazsa işlem durur. Hatalı PDF satır sırası veya
+yanlış kavram seçimi yine görsel denetim gerektirebilir.

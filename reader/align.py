@@ -8,7 +8,6 @@ forced_align API is deprecated.
 """
 from __future__ import annotations
 
-import os
 
 from quality import recognition
 
@@ -21,12 +20,12 @@ SR = 16000
 
 
 class Aligner:
-    def __init__(self, device: str | None = None, *, local_files_only: bool = False):
+    def __init__(self, device: str | None = None, *, local_files_only: bool = False, model_id=MODEL_ID):
         from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
         from acceleration import torch_device
         self.device = torch_device(torch, device)
-        self.proc = Wav2Vec2Processor.from_pretrained(MODEL_ID, local_files_only=local_files_only)
-        self.model = Wav2Vec2ForCTC.from_pretrained(MODEL_ID, local_files_only=local_files_only).to(self.device).eval()
+        self.proc = Wav2Vec2Processor.from_pretrained(model_id, local_files_only=local_files_only)
+        self.model = Wav2Vec2ForCTC.from_pretrained(model_id, local_files_only=local_files_only).to(self.device).eval()
         if self.device == "cuda":
             self.model = self.model.half()
         vocab = self.proc.tokenizer.get_vocab()

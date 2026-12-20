@@ -246,29 +246,93 @@ def fragment_group(lines, i, sentence):
     return None
 
 
-def speech_track(speech, samples=None, rate=48000):
-    from lecture_pacing import syllables, align_reveals
-
-    sentences = phrases(speech)
-    weights = [max(1, syllables(s)) for s in sentences]
-    marks = [sum(weights[:k]) / sum(weights) for k in range(len(weights) + 1)]
-    if samples is not None:
-        marks = align_reveals(marks, samples, rate)
-    return [dict(fraction=t, text=s) for t, s in zip(marks, sentences)]
+def word_start(words, offset, duration):
+    for word in words:
+        if word["offset"] >= offset:
+            return word["start"] / duration
+    raise ValueError("No aligned word at this text position")
 
 
-def focus_track(pdf, index, label, speech, ids, samples, rate):
-    from lecture_pacing import syllables
+def speech_track(speech, words, duration):
+    """Sentence and numeric cues share the same acoustic clock."""
+    track = []
+    pos = 0
+    for sentence in phrases(speech):
+        offset = speech.index(sentence, pos)
+        pos = offset + len(sentence)
+        spoken = [w for w in words if offset <= w["offset"] < pos]
+        if not spoken:
+            raise ValueError(f"Sesli sözcük içermeyen cümle: {sentence}")
+        track.append(
+            dict(
+                text=sentence,
+                offset=offset,
+                fraction=spoken[0]["start"] / duration,
+                endFraction=spoken[-1]["end"] / duration,
+            )
+        )
+    return track
 
+
+def formula_groups(lines):
+    """Recover fractions/superscripts exported as separate PDF runs."""
+    groups = {}
+    for i, (text, chars) in enumerate(lines):
+        match = re.match(r"(\w+)\(([^)]*)\)\s*=", text)
+        if not match or not chars:
+            continue
+        box = bounds(chars)
+        pieces = [box]
+        for more, glyphs in lines[i + 1 :]:
+            if not glyphs or "=" in more or len(more) > 20:
+                break
+            part = bounds(glyphs)
+            if part[0] < box[0] - 30 or part[1] > box[3] + 40 or part[3] < box[1] - 40:
+                break
+            pieces.append(part)
+        groups[i] = (match[1], match[2], bounds(pieces))
+    return groups
+
+
+def equation_focus(groups, line, sentence, previous):
+    if line not in groups:
+        return []
+    # Only pair functions of the same variable in distinct columns.
+    pair = [i for i, (_, arg, box) in groups.items() if arg == groups[line][1]]
+    if len(pair) != 2:
+        return [line]
+    if abs(groups[pair[0]][2][0] - groups[pair[1]][2][0]) < 100:
+        return [line]
+    if re.search(r"iki (?:formül|yönt)|yan yana|temel fark|her iki", sentence, re.I):
+        return pair
+    mentioned = [
+        i
+        for i in pair
+        if re.search(r"\b" + re.escape(groups[i][0]) + r"\b", sentence, re.I)
+    ]
+    if mentioned:
+        return mentioned
+    if (
+        len(previous) == 1
+        and previous[0] in pair
+        and re.match(r"(?:Doğrudan|Böylece|Burada|Ardından|Bu |Sonra)", sentence, re.I)
+    ):
+        return previous
+    return [line]
+
+
+def focus_track(pdf, index, label, speech, ids, words, duration):
     lines = layout(pdf, index)
-    sentences = phrases(speech)
-    if not ids or len(ids) != len(sentences):
+    if not ids or not words:
         hits = exact_lines(lines, label)
         if len(hits) == 1:
             hits = complete_line(lines, hits[0])
         return [(0.0, regions(lines, hits, speech), label)]
-    weights = [max(1, syllables(s)) for s in sentences]
-    marks = [v["fraction"] for v in speech_track(speech, samples, rate)] + [1.0]
+    cues = speech_track(speech, words, duration)
+    if len(ids) != len(cues):
+        raise ValueError("Cümleler ve görsel satırlar eşleşmiyor")
+    formulas = formula_groups(lines)
+    previous = []
     from slide_lecture import slide_spoken, table_lines, VALUE
 
     table = table_lines("\n".join(x[0] for x in lines))
@@ -278,17 +342,28 @@ def focus_track(pdf, index, label, speech, ids, samples, rate):
         if (m := re.match(r"^[A-E]\s+(\d+(?:,\d+)?)\b", text))
     ]
     out = []
-    for rank, (start, line, s) in enumerate(zip(marks, ids, sentences)):
+    for cue, line in zip(cues, ids):
+        start, s = cue["fraction"], cue["text"]
+        previous = equation_focus(formulas, line, s, previous)
+        if previous:
+            boxes = [formulas[i][2] for i in previous]
+            if not out or boxes != out[-1][1]:
+                out.append(
+                    (
+                        start,
+                        boxes,
+                        " · ".join(lines[i][0].split("=")[0].strip() for i in previous),
+                    )
+                )
+            continue
         if len(choices) >= 3 and line in dict(choices):
             matches = [(s.find(num), i) for i, num in choices if num in s]
             if len(matches) > 1:
                 for pos, i in sorted(matches):
-                    offset = syllables(s[:pos]) / weights[rank]
-                    t = (
-                        start + (marks[rank + 1] - start) * offset
-                        if pos != min(matches)[0]
-                        else start
-                    )
+                    t = word_start(words, cue["offset"] + pos, duration)
+                    if not out and pos == min(matches)[0]:
+                        header = max(0, choices[0][0] - 1)
+                        out.append((start, regions(lines, [header]), lines[header][0]))
                     out.append((t, regions(lines, [i]), lines[i][0]))
                 continue
         if table:
@@ -314,3 +389,56 @@ def focus_track(pdf, index, label, speech, ids, samples, rate):
         if not out or boxes != out[-1][1]:
             out.append((start, boxes, " ".join(lines[j][0] for j in chosen)))
     return out
+
+
+def word_spots(lines, track, speech, words, duration):
+    """Underline unambiguous labels/values inside the active region, never across rows."""
+    from slide_lecture import slide_spoken
+
+    def key(text):
+        return re.sub(r"[^\w]+", "", text.replace("İ", "i").replace("I", "ı").lower())
+
+    tokens = speech.split()
+    current = [key(tokens[w["index"]]) for w in words]
+    spots = []
+    for n, (start, boxes, _) in enumerate(track):
+        stop = track[n + 1][0] if n + 1 < len(track) else 1.0
+        found = {}
+        for text, chars in lines:
+            if not chars or len(chars) != sum(not c.isspace() for c in text):
+                continue
+            l, t, r, b = bounds(chars)
+            if not any(x <= l and y <= t and r <= u and b <= v for x, y, u, v in boxes):
+                continue
+            for match in re.finditer(r"\d+(?:[.,]\d+)*|[^\W\d_]+", text):
+                literal = match[0]
+                value = literal[0].isdigit()
+                if not value and len(literal) < 4 and literal not in "γσμβαθτ":
+                    continue
+                name = tuple(
+                    key(s)
+                    for s in (slide_spoken(literal) if value else literal).split()
+                )
+                if (
+                    not name
+                    or not all(name)
+                    or name in {("olan",), ("için",), ("gibi",), ("daha",)}
+                ):
+                    continue
+                j = sum(not c.isspace() for c in text[: match.start()])
+                found.setdefault(name, []).append(bounds(chars[j : j + len(literal)]))
+        for pos, w in enumerate(words):
+            at = w["start"] / duration
+            if not start <= at < stop:
+                continue
+            matches = [
+                (len(name), rects[0])
+                for name, rects in found.items()
+                if len(rects) == 1 and tuple(current[pos : pos + len(name)]) == name
+            ]
+            if matches and (not spots or at >= spots[-1][1]):
+                count, box = max(matches)
+                spots.append(
+                    (at, min(stop, words[pos + count - 1]["end"] / duration), box)
+                )
+    return spots

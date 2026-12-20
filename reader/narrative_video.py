@@ -236,7 +236,8 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     paths = [clip(work, p['speech'], narrator, language) for p in plan]
     digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
     if any(p.get('kind')=='slide' for p in plan):
-        digest.update(b'slide-lines-3')
+        from slide_alignment import VERSION, REVISION
+        digest.update(('slide-lines-4'+VERSION+REVISION).encode())
     for path in paths:
         with path.open('rb') as audio:
             digest.update(hashlib.file_digest(audio, 'sha256').digest())
@@ -316,11 +317,16 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
             if p['kind'] == 'slide':
                 from slide_lecture import Slide
 
-                samples = np.frombuffer(raw, dtype='<i2', count=round(seconds * RATE)).astype('float32')
-                presenter = Slide(pdf, chapter['page'] - 1, p['label'], j, len(plan),
-                                  p['speech'], p.get('focus_lines'), samples, RATE)
+                from slide_alignment import align_pcm
                 from slide_focus import speech_track
-                rows[-1]['speechTrack'] = speech_track(p['speech'], samples, RATE)
+
+                alignment = align_pcm(work, raw[:2 * round(seconds * RATE)], RATE, p['speech'])
+                words = alignment['words']
+                presenter = Slide(pdf, chapter['page'] - 1, p['label'], j, len(plan),
+                                  p['speech'], p.get('focus_lines'), words, seconds)
+                rows[-1]['wordTrack'] = words
+                rows[-1]['wordSpots'] = len(presenter.spots)
+                rows[-1]['speechTrack'] = speech_track(p['speech'], words, seconds)
                 rows[-1]['focusTrack'] = [
                     dict(fraction=start, focus=label) for start, _, label in presenter.track
                 ]
@@ -436,6 +442,8 @@ def publish(work, pdf, key):
         duration_s = row['end'] - row['start']
         times = [row['start'] + t['fraction'] * duration_s for t in track] + [row['end']]
         for t, start, end in zip(track, times, times[1:]):
+            if 'endFraction' in t:
+                end = row['start'] + t['endFraction'] * duration_s
             captions.append(f'{stamp(start)} --> {stamp(end)}\n{t["text"]}')
     text = 'WEBVTT\n\n' + '\n\n'.join(captions)
     (folder / 'captions.vtt').write_text(text + '\n', encoding='utf-8')

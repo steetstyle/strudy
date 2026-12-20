@@ -258,7 +258,13 @@ class LectureTests(unittest.TestCase):
         self.assertEqual(regions(lines, [3]), [(20, 112, 279, 134)])
         with patch("slide_focus.layout", return_value=lines):
             track = focus_track(
-                None, 0, "Model", "Hız değişti. Sonuç burada.", [1, 3], None, 48000
+                None,
+                0,
+                "Model",
+                "Hız değişti. Sonuç burada.",
+                [1, 3],
+                [dict(offset=0, start=0.1, end=0.3), dict(offset=13, start=1.7, end=2)],
+                2,
             )
         self.assertEqual(len(track[0][1]), 2)
         self.assertEqual(track[1][1], [(20, 112, 279, 134)])

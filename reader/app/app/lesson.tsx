@@ -27,7 +27,9 @@ type Lesson = {
   motionReview?: { judge: string; rows: { scene: number; time: number; style: string; verdict: string }[] };
   title: string; video: string; poster: string; captions: string; duration: number; model: string;
   sections: { label: string; start: number; question: string; route: { index: number; label: string }[] }[];
-  rows: { speechTrack?: { fraction: number; text: string }[]; focusTrack?: { fraction: number; focus: string }[]; steps?: { fraction: number; focus: string }[]; label?: string; evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
+  rows: {
+    wordTrack?: { index: number; offset: number; start: number; end: number }[];
+    speechTrack?: { fraction: number; endFraction?: number; offset?: number; text: string }[]; focusTrack?: { fraction: number; focus: string }[]; steps?: { fraction: number; focus: string }[]; label?: string; evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
   audit: { sentences: number; cues: number; avError: number };
 };
 type Cut = "animated" | "revised" | "original" | "prior";
@@ -107,12 +109,21 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
   }, [lesson, part]);
 
   const player = useVideoPlayer(media(movie), (p) => {
-    p.timeUpdateEventInterval = 0.1;
+    p.timeUpdateEventInterval = lesson.rows[0]?.wordTrack ? 0.04 : 0.1;
   });
   const update = useEvent(player, "timeUpdate");
   const fraction = row ? ((update?.currentTime ?? row.start) - row.start) / Math.max(0.001, row.end - row.start) : 0;
   const activeSentence = row?.speechTrack?.reduce((at, cue, i) => fraction >= cue.fraction ? i : at, 0) ?? 0;
-  const spoken = row?.speechTrack?.[activeSentence]?.text ?? row?.text;
+  const sentence = row?.speechTrack?.[activeSentence];
+  const spoken = sentence && (fraction < sentence.fraction || fraction >= (sentence.endFraction ?? 1))
+    ? undefined : sentence?.text ?? row?.text;
+  const elapsed = (update?.currentTime ?? 0) - (row?.start ?? 0);
+  const currentWord = row?.wordTrack?.find(w => elapsed >= w.start && elapsed < w.end);
+  const wordIndex = currentWord?.index;
+  const wordStyle = { backgroundColor: "#ffdf8a", color: "#172036" };
+  const captionOffset = currentWord && spoken && sentence?.offset !== undefined
+    ? currentWord.offset - sentence.offset : -1;
+  const captionWord = captionOffset >= 0 && spoken ? spoken.slice(captionOffset).match(/^\S+/)?.[0] : undefined;
   const activeFocus = row?.focusTrack?.reduce((at, cue) => fraction >= cue.fraction ? cue.focus : at, "");
   const activeStep = (row?.steps ?? []).reduce((at, step, i) =>
     (update?.currentTime ?? 0) >= row.start + step.fraction * (row.end - row.start) ? i : at, 0);
@@ -186,9 +197,11 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
         )}
         <View>
           <VideoView key={movie} player={player} nativeControls contentFit="contain" style={{ width: "100%", aspectRatio: 16 / 9 }} accessibilityLabel={local ? lesson.title : "Narrated paper"} />
-          {captions && row && (
+          {captions && row && spoken && (
             <View pointerEvents="none" className="absolute bottom-12 left-4 right-4 items-center">
-              <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">{spoken}</Text>
+              <Text className="rounded-sm bg-inverse px-2 py-1 text-center text-on-inverse">
+                {captionWord ? <>{spoken.slice(0, captionOffset)}<Text style={wordStyle}>{captionWord}</Text>{spoken.slice(captionOffset + captionWord.length)}</> : spoken}
+              </Text>
             </View>
           )}
         </View>
@@ -273,10 +286,10 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
                   <Text>{"Open source · p. " + row.page}</Text><Icon as={ArrowUpRight} />
                 </Button>}
                 <Text className="text-reading">
-                  {row.speechTrack?.length ? row.speechTrack.map((cue, i) => (
+                  {row.speechTrack?.length && !row.wordTrack ? row.speechTrack.map((cue, i) => (
                     <Text key={i} className={"text-reading " + (i === activeSentence ? "font-semibold text-on-surface-brand" : "")}>{cue.text + " "}</Text>
                   )) : row.text.split(/\s+/).map((w, i) => (
-                    <Text key={i} className={"text-reading " + (row.emphasis.some(([a, b]) => a <= i && i < b) ? "font-semibold text-on-surface-brand" : "")}>{w + " "}</Text>
+                    <Text key={i} style={i === wordIndex ? wordStyle : undefined} className={"text-reading " + (row.emphasis.some(([a, b]) => a <= i && i < b) ? "font-semibold text-on-surface-brand" : "")}>{w + " "}</Text>
                   ))}
                 </Text>
               </View>
