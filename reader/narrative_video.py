@@ -239,6 +239,8 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     if any(p.get('kind')=='slide' for p in plan):
         from slide_alignment import VERSION, REVISION
         digest.update(('slide-review-1'+VERSION+REVISION).encode())
+        if any('çarpı' in p['speech'].lower() and 'eşittir' in p['speech'].lower() for p in plan):
+            digest.update(b'column-operations-1')
         checked = work / 'focus-review' / f'page-{i:04}.json'
         if checked.exists():
             decisions = read_json(checked)

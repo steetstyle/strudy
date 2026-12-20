@@ -53,6 +53,8 @@ Tüm sunumu bağlantı kurmak için kullan. Taslakta hata olabilir. İlerideki b
 İlk cümlede önceki anlatımda somut olarak ne yaptığımızı bu sayfanın konusuna bağla.
 Örneğin önceki hesap bir hız verdiyse "Bulduğumuz hız tabloda üçüncü satıra denk geliyor."
 gibi, bilinen bir ayrıntıdan yeni bilgiye geç. Örneği aynen kopyalama. Konu değişirse ortak amacı kullan.
+Örnekte neyin sabit kalıp neyin değiştiğini konuşma diliyle açıkla. Bir cümlede somut gözlemi, ardından nedenini anlat.
+Sadece bu örnekten çıkabilen yorumlar yap. İlişkiden nedensellik çıkarma, saklama veya uygulama ayrıntısı uydurma.
 Her işaretli öğede ne görüldüğünü ve ne anlama geldiğini açıkla. Tabloyu yalnız okuma,
 sayılara birimlerini ve neyi karşılaştırdığımızı ekle. Denklemde işlemin nedenini anlat.
 Bu sayfadaki fikri tamamla. Son cümle bir sonraki sayfaya doğal dayanak olsun. Geçişi duyurma.
@@ -292,7 +294,7 @@ def plan_slide(text, history, deck, capacity, note="", page_number=1):
     payload["task"] = """
 Türkçe radyo metni editörü olarak yalnızca yukarıdaki passages paragraflarını işle. Her birini current_text ile doğrula.
 Bir paragrafın bilgisini başka paragrafa taşıma. Doğru ve doğal cümleleri koru. Yanlış değerleri düzelt.
-Her paragraf kısa, tam cümlelerden oluşsun. Her fikri, miktarı ve gerekçeyi açıkla. Sayıları rakamla yaz.
+Bir fikri açmak için gerektiği kadar cümle kullan. Cümleler kısa ve tam olsun. Her fikri, miktarı ve gerekçeyi açıkla. Sayıları rakamla yaz.
 İlk cümlenin öznesi, anlatılan örnek veya somut bir kavram olsun. Sayfa, slayt, sunum, sonraki konu, yazar veya anlatıcıdan söz etme.
 Soru cümlesi kurma. "Hızı kaç olur" yerine "Çarpma anındaki hızı arıyoruz" gibi amacı söyle.
 "Peki, şimdi, işte, bakalım" kullanma. Başkasının çalışmasını ben yaptım deme. Okul, danışman ve ders kodunu okuma.
@@ -392,6 +394,7 @@ def manuscript(pdf, notes=None, draft=None):
     rules = Path(__file__).read_text(encoding="utf-8") + Path(__file__).with_name(
         "slide_focus.py"
     ).read_text(encoding="utf-8")
+    rules += Path(__file__).with_name("slide_teaching.py").read_text(encoding="utf-8")
     prefix = hashlib.sha256(
         (identity + SLIDE_PROMPT + FLOW + rules + json.dumps(deck)).encode()
     )
@@ -416,6 +419,9 @@ def manuscript(pdf, notes=None, draft=None):
             from slide_focus import map_pages
 
             map_pages([chapter], deck, history, capacity)
+            from slide_teaching import deepen
+
+            chapter["paragraphs"] = deepen(work, pdf, i, text, chapter["paragraphs"])
             write_json(path, chapter)
         current = [p["speech"] for p in chapter["paragraphs"]]
         history.append(current)

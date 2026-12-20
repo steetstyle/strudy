@@ -56,7 +56,7 @@ def review(work):
         ]
         payload = json.dumps(
             dict(
-                page=i + 1,
+                page=pages[i][0],
                 lines=dict(enumerate(lines)),
                 pieces={str(n): v[-1] for n, v in enumerate(requests)},
             ),
@@ -282,23 +282,47 @@ def verified_cues(lines, speech, words, duration, ids, checks, formulas):
     sentences = speech_track(speech, words, duration)
     if len(ids) != len(sentences):
         raise ValueError("Mismatched speech and slide anchors")
-    for k, pos, text, check in checks:
+    for k, pos, text, check, *visual in checks:
         span = [w for w in words if pos <= w["offset"] < pos + len(text)]
         if not span:
             continue
         line = resolve(lines, ids[k], check, text, sentences[k]["text"], formulas)
-        yield dict(text=text, offset=pos, fraction=span[0]["start"] / duration, original=ids[k], check=check), line
+        if visual:
+            line = visual[0]
+        yield (
+            dict(
+                text=text,
+                offset=pos,
+                fraction=span[0]["start"] / duration,
+                original=ids[k],
+                check=check,
+            ),
+            line,
+        )
+
+
+def prepare_page(work, pdf, i, index, plan):
+    from slide_vision import ground
+
+    report = ground(work, pdf, index, plan)
+    write_json(work / "focus-vision" / f"report-{i:04}.json", report)
+    write_json(
+        work / "focus-review" / f"page-{i:04}.json",
+        [dict(speech=p["speech"], review=p["review"]) for p in plan],
+    )
+    return len(report), sum(v["line"] is not None for v in report.values())
 
 
 def prepare_review(work, pdf):
     from slide_focus import layout
 
     pages = read_json(work / "parts.json")
-    for i, (_, text) in enumerate(pages):
-        if [t for t, _ in layout(pdf, i)] != source_lines(text):
-            raise ValueError(f"PDF satırları değişti, sayfa {i + 1}")
+    for i, (page, text) in enumerate(pages):
+        if [t for t, _ in layout(pdf, page - 1)] != source_lines(text):
+            raise ValueError(f"PDF satırları değişti, sayfa {page}")
+    total = matched = 0
     for i, plan in enumerate(review(work)):
-        write_json(
-            work / "focus-review" / f"page-{i:04}.json",
-            [dict(speech=p["speech"], review=p["review"]) for p in plan],
-        )
+        n, hits = prepare_page(work, pdf, i, pages[i][0] - 1, plan)
+        total += n
+        matched += hits
+    print("Görsel eşleşme", matched, "/", total, flush=True)

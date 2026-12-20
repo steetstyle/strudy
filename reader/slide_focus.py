@@ -351,6 +351,56 @@ def choice_mentions(lines, choices, speech):
     return sorted(hits)
 
 
+def column_operations(lines, speech, words, duration):
+    """Follow a spoken product down a single, geometrically verified table column."""
+    if "çarpı" not in speech.lower() or "eşittir" not in speech.lower():
+        return {}
+    from slide_lecture import slide_spoken
+    from decimal import Decimal
+
+    rows = []
+    for text, chars in lines:
+        cells = []
+        if len(chars) == len("".join(text.split())) and re.fullmatch(
+            r"[^\d+−-]+(?:\s+[−-]?\d+(?:,\d+)?){2,}", text
+        ):
+            for m in re.finditer(r"[−-]?\d+(?:,\d+)?", text):
+                offset = len("".join(text[: m.start()].split()))
+                box = bounds(chars[offset : offset + len(m[0])])
+                cells.append(
+                    (m[0], box, Decimal(m[0].replace("−", "-").replace(",", ".")))
+                )
+        rows.append(cells)
+    possible = {}
+    for a, b, c in zip(rows, rows[1:], rows[2:]):
+        if not a or not len(a) == len(b) == len(c):
+            continue
+        for col in zip(a, b, c):
+            left, factor, result = col
+            if left[2] * factor[2] != result[2]:
+                continue
+            if not all(
+                abs(u[1][2] - v[1][2]) < 13 and 0 < v[1][1] - u[1][1] < 85
+                for u, v in zip(col, col[1:])
+            ):
+                continue
+            x, y, z = [slide_spoken(cell[0]) for cell in col]
+            key = f"{x} çarpı {y} eşittir {z}"
+            possible.setdefault(key, []).append(
+                (col, (0, len(x + " çarpı "), len(x + " çarpı " + y + " eşittir ")))
+            )
+    out = {}
+    for cue in speech_track(speech, words, duration):
+        hits = possible.get(cue["text"].lower().rstrip(".!"), [])
+        if len(hits) == 1:
+            col, positions = hits[0]
+            out[cue["offset"]] = [
+                (word_start(words, cue["offset"] + pos, duration), [box], label)
+                for (label, box, _), pos in zip(col, positions)
+            ]
+    return out
+
+
 def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
     lines = layout(pdf, index)
     if not ids or not words:
@@ -372,6 +422,7 @@ def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
         if (m := re.match(r"^[A-E]\s+(\d+(?:,\d+)?)\b", text))
     ]
     out = []
+    products = column_operations(lines, speech, words, duration)
     pairs = zip(cues, ids)
     if checks is not None:
         from slide_review import verified_cues
@@ -379,6 +430,16 @@ def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
         pairs = verified_cues(lines, speech, words, duration, ids, checks, formulas)
     for cue, line in pairs:
         start, s = cue["fraction"], cue["text"]
+        if cue["offset"] in products:
+            out.extend(products[cue["offset"]])
+            previous = []
+            continue
+        if isinstance(line, dict):
+            boxes = regions(lines, line["lines"], s)
+            if not out or boxes != out[-1][1]:
+                out.append((start, boxes, line["label"]))
+            previous = []
+            continue
         candidates = {line, cue.get("original"), cue.get("check")}
         if len(choices) >= 3 and candidates.intersection(dict(choices)):
             hits = choice_mentions(lines, choices, s)

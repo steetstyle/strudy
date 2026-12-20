@@ -363,15 +363,23 @@ Video hazırlanırken yerel model, tüm sunumu ve son konuşma metnini ikinci
 kez değerlendirir. İlk satır seçimlerini görmeden her konuşma parçasına o
 sayfadan bir satır seçer. Eşleşme bulamazsa `-1` verebilir. İki seçim
 ayrıştığında metin, sayısal değerler, işlem ve PDF yerleşimi kontrol edilir.
-Destek bulunmazsa önceki vurguyu kaldırmak için `focusTrack` içine boş bir
-`focus` yazılır. Bir cümle içinde farklı satırlara geçiş yapılabilir.
-Bu denetim model ağırlıklarını değiştirmez. Sonuçlar çalışma klasöründe
-`focus-review/` altında saklanır. Her iki geçiş de aynı yanlış satırı
-seçebilir. Özellikle birbirine benzeyen satırlardaki vurguları kontrol et.
+Belirsiz kalan parçalar için görüntü okuyabilen yerel Ollama modeli önce
+slaydın 1920×1080 görüntüsünden alıntı yapar. Sonra görüntü, alıntı ve
+PDF konumlarını birlikte değerlendirerek gerçek satır kimliğini önerir.
+Alıntı, sayılar veya koordinatlar bu seçimi desteklemiyorsa `focusTrack`
+içinde boş bir `focus` önceki işareti kaldırır. Tek bir sütundaki çarpım
+doğrulanabiliyorsa işaret, söylenen sayılarla ilgili hücrelere geçer.
+Sonuçlar `focus-review/` ve `focus-vision/report-*.json` altında saklanır.
+Görsel eşleşme sayısı doğruluk ölçüsü değildir. Özellikle benzer satırlarda
+model yanlış seçim yapabilir. Bu işlem model ağırlıklarını değiştirmez.
 
 Slayt yazarı her çağrıda tüm PDF metnini, varsa tam taslağı, o ana kadarki
-konuşmanın tamamını ve odaktaki sayfayı alır. Görsel sayfalar yerel olarak
-videoya çizilir. Metin modeline PDF görüntüleri gönderilmez. Modelin
+konuşmanın tamamını ve odaktaki sayfayı alır. Ardından yerel görsel model,
+ilgili slayt ve anlatımından öğrencinin gözden kaçırabileceği bir çıkarım
+taslağı hazırlar. Bu taslak İngilizce yazılır, model görseli yeniden okuyup
+Türkçe açıklamayı oluşturur. Uygun bulunursa açıklama asıl paragraflar
+korunarak eklenir. Taslağı ve yorumu teknik doğruluk açısından gözden geçir.
+Bu aşama ve görsel eşleme için görüntü destekleyen yerel model gerekir. Modelin
 bildirdiği bağlam kapasitesi güvenli girdi tahminini karşılamazsa işlem
 açıklayıcı hatayla durur. Konsoldaki `context` satırı işlenen girdi token
 sayısını ve istenen pencereyi gösterir. Anlatımda gereksiz soru ve bölüm
