@@ -18,13 +18,15 @@ import { AppBar, Notice, openExternal, Picker, useSurface, Wrap } from "../src/u
 type Motion = { video: string; poster: string; frames: number };
 type Lesson = {
   illustrated?: boolean;
+  longForm?: boolean;
+  language?: string;
   review?: Inspection;
   motion?: Motion;
   priorMotion?: Motion & { scenes: number[]; initial: number; confirmed: number };
   motionReview?: { judge: string; rows: { scene: number; time: number; style: string; verdict: string }[] };
   title: string; video: string; poster: string; captions: string; duration: number; model: string;
   sections: { label: string; start: number; question: string; route: { index: number; label: string }[] }[];
-  rows: { evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
+  rows: { label?: string; evidence?: string; start: number; end: number; text: string; page: number; src: number; section: number; emphasis: [number, number][] }[];
   audit: { sentences: number; cues: number; avError: number };
 };
 type Cut = "animated" | "revised" | "original" | "prior";
@@ -186,7 +188,7 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
           <Text variant="caption">{index + 1 + " / " + lesson.rows.length}</Text>
           <Progress className="flex-1" value={((index + 1) / lesson.rows.length) * 100} aria-label={local ? "Ders ilerlemesi" : "Scene progress"} />
           <Button size="sm" variant={hold ? "primary" : "secondary"} aria-pressed={hold} onPress={() => holdScene(!hold)}><Text>{local ? "Anlatım sonunda dur" : "Pause after sentence"}</Text></Button>
-          <Button size="icon-sm" variant={captions ? "primary" : "secondary"} aria-label={local ? "Türkçe altyazı" : "English captions"} aria-pressed={captions} onPress={() => setCaptions(!captions)}><Icon as={Captions} /></Button>
+          <Button size="icon-sm" variant={captions ? "primary" : "secondary"} aria-label={local ? "Altyazı göster" : "English captions"} aria-pressed={captions} onPress={() => setCaptions(!captions)}><Icon as={Captions} /></Button>
         </View>
         <View className="flex-row flex-wrap gap-2">
           <Button variant="secondary" disabled={!index} onPress={() => seek(lesson.rows[index - 1].start + 0.035)}><Text>{local ? "← Önceki" : "← Previous"}</Text></Button>
@@ -227,7 +229,11 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
                 </CollapsibleContent>
               </Collapsible>
             )}
-            {local ? (
+            {local && lesson.longForm ? (
+              <Picker label="Bölüme git" value={String(part)}
+                options={lesson.sections.map((s, i) => ({ value: String(i), label: clock(s.start) + " · " + s.label }))}
+                onChange={(v) => { seek(lesson.sections[Number(v)].start + 0.05); player.play(); }} />
+            ) : local ? (
               <View className="gap-1">
                 {lesson.sections.map((segment, i) => (
                   <Button key={segment.start} variant={part === i ? "primary" : "secondary"}
@@ -240,7 +246,8 @@ function Screen({ lesson, restart, initial, reviewing, failed }: { lesson: Lesso
             ) : <Picker label="Jump to section" value={String(part)} options={lesson.sections.map((s, i) => ({ value: String(i), label: clock(s.start) + " · " + s.label }))} onChange={(v) => seek(lesson.sections[Number(v)].start)} />}
             {row && (
               <View className="gap-1 rounded-md bg-surface-3 p-3">
-                {local ? <Text variant="caption">{row.page ? "Kaynak · PDF s. " + row.page : "Örnek soru"}</Text> :
+                {lesson.longForm ? <Text variant="caption">{row.label}</Text> :
+                local ? <Text variant="caption">{row.page ? "Kaynak · PDF s. " + row.page : "Örnek soru"}</Text> :
                 <Button variant="link" className="self-start" onPress={() => router.push({ pathname: "/read", params: { id: doc, full: "1", src: String(row.src) } })}>
                   <Text>{"Open source · p. " + row.page}</Text><Icon as={ArrowUpRight} />
                 </Button>}
@@ -313,7 +320,7 @@ export default function LessonScreen() {
   return (
     <View className="flex-1 bg-surface-1">
       <AppBar backTo="/">
-        {lesson?.illustrated ? <Text>Türkçe video ders</Text> : <Button variant="ghost" size="sm" onPress={() => router.push({ pathname: "/studio", params: { id: source.id, edition: "topics" } })}><Icon as={ArrowLeft} /><Text>Passage studio</Text></Button>}
+        {lesson?.illustrated ? <Text>{lesson.longForm ? "Ayrıntılı anlatım · " + (lesson.language ?? "tr").toUpperCase() : "Türkçe video ders"}</Text> : <Button variant="ghost" size="sm" onPress={() => router.push({ pathname: "/studio", params: { id: source.id, edition: "topics" } })}><Icon as={ArrowLeft} /><Text>Passage studio</Text></Button>}
       </AppBar>
       <ScrollView contentContainerClassName="pb-10">
         {!lesson ? (

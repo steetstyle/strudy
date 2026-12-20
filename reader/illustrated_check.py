@@ -1,4 +1,4 @@
-"""Compare decoded Turkish lesson audio with the script. Use only cached Whisper weights."""
+"""Compare decoded lesson audio with the script. Use only cached Whisper weights."""
 import argparse
 import re
 import subprocess
@@ -8,7 +8,10 @@ from common import ffmpeg, read_json, write_json
 from quality import distance
 
 
-def normalized(text):
+def normalized(text, language='tr'):
+    if language == 'tr':
+        from narrative_numbers import spoken
+        text = spoken(text)
     return re.sub(r'[^a-zçğıöşü0-9]', '', text.replace('I', 'ı').replace('İ', 'i').lower().replace('â', 'a'))
 
 
@@ -26,6 +29,7 @@ def check(folders):
     flagged = 0
     for folder in folders:
         lesson = read_json(folder/'lesson.json')
+        language = lesson.get('language', 'tr')
         raw = subprocess.check_output([ffmpeg(), '-loglevel', 'error', '-i', str(folder/'video.mp4'),
                                        '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'])
         audio = np.frombuffer(raw, dtype='<f4')
@@ -39,10 +43,10 @@ def check(folders):
                 f = processor(pieces, sampling_rate=16000, return_tensors='pt', return_attention_mask=True)
                 ids = model.generate(f.input_features.to(device, dtype=dtype),
                                      attention_mask=f.attention_mask.to(device),
-                                     language='tr', task='transcribe', max_new_tokens=130)
+                                     language=language, task='transcribe', max_new_tokens=340)
             for row, heard in zip(batch, processor.batch_decode(ids, skip_special_tokens=True)):
-                expected = normalized(row['text'])
-                cer = distance(expected, normalized(heard))/max(1, len(expected))
+                expected = normalized(row['text'], language)
+                cer = distance(expected, normalized(heard, language))/max(1, len(expected))
                 report.append(dict(start=row['start'], expected=row['text'], heard=heard, cer=cer))
                 if cer > .15:
                     flagged += 1

@@ -1,4 +1,4 @@
-"""Generate a short Turkish video lesson locally from a text PDF."""
+"""Generate a local lesson in the document language. Translation is opt-in."""
 from __future__ import annotations
 
 import argparse
@@ -50,7 +50,7 @@ def ask(prompt, data, schema, seed, budget=4096):
     messages = [dict(role='system', content=prompt),
                 dict(role='user', content=json.dumps(data, ensure_ascii=False))]
     reply = local_post('chat', dict(model=MODEL, think=False, stream=False, format=schema,
-                       options=dict(temperature=.25, seed=seed, num_ctx=budget, num_predict=1800),
+                       options=dict(temperature=.25, seed=seed, num_ctx=budget, num_predict=4800),
                        messages=messages), timeout=360)
     return json.loads(reply['message']['content'])
 
@@ -271,7 +271,7 @@ def frame(scene, index, side, progress):
 
 def stamp(seconds):
     minutes, ms = divmod(round(seconds*1000), 60000)
-    return f'00:{minutes:02}:{ms//1000:02}.{ms%1000:03}'
+    return f'{minutes//60:02}:{minutes%60:02}:{ms//1000:02}.{ms%1000:03}'
 
 
 def render(work, script, key, root):
@@ -324,7 +324,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pdf', type=Path)
     parser.add_argument('--python', type=Path, default=Path.home()/'.strudy/vox-mlx/bin/python')
+    parser.add_argument('--source-language', help='ISO language override, e.g. en')
+    parser.add_argument('--target-language', help='Translate the completed script only if different')
+    parser.add_argument('--script-only', action='store_true')
+    parser.add_argument('--visuals', choices=['svg', 'basic'], default='svg',
+                        help='Generate layered SVG illustrations or use built-in diagrams')
+    parser.add_argument('--short-tr', action='store_true', help='Explicit Turkish mini lesson')
     args = parser.parse_args()
+    if not args.short_tr:
+        from lesson_language import manuscript
+        from narrative_video import publish
+        work, key = manuscript(args.pdf, args.source_language, args.target_language)
+        print(work, flush=True)
+        if not args.script_only:
+            language = read_json(work/'outline.json')['language']
+            subprocess.run([args.python, Path(__file__).with_name('illustrated_paragraphs.py'), work, language],
+                           check=True)
+            if args.visuals == 'svg':
+                from narrative_svg import illustrate
+                illustrate(work, range(len(read_json(work/'parts.json'))))
+            publish(work, args.pdf, key)
+        return
+    if args.target_language or args.source_language or args.script_only:
+        parser.error('--short-tr is a separate Turkish preview mode')
     root = OUTPUT/'updated/illustrated'
     root.mkdir(parents=True, exist_ok=True)
     with args.pdf.open('rb') as f:

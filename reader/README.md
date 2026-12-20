@@ -241,10 +241,10 @@ Kaynak eşleşmesi tek başına iddianın doğruluğunu kanıtlamaz. Sayısal ko
 5. `build.py`: parçaları birleştirir, sesi normalize eder ve `audio.m4a` ile `book.json` dosyalarını yazar. Her parçanın kalite raporu `qc.json` dosyasına gider.
 6. `video.py`: kareleri doğrudan ffmpeg'e aktarır (NVENC varsa onu kullanır).
 
-## Türkçe animasyonlu kısa ders (Apple Silicon)
+## Animasyonlu dersler (Apple Silicon)
 
-Bu isteğe bağlı komut metin katmanlı bir PDF'den beş bölümlük bir örnek ders üretir.
-Ana Python ortamında Pillow, NumPy ve pypdfium2, ayrıca FFmpeg ve Ollama'da yüklü
+Metin katmanlı PDF için varsayılan anlatım dili belgenin kendi dilidir.
+Ana Python ortamında Pillow, NumPy, soundfile, lingua-language-detector, resvg-py, defusedxml ve pypdfium2, ayrıca FFmpeg ve Ollama'da yüklü
 yerel bir `STRUDY_TEXT_MODEL` gerekir. Ses için ayrı MLX ortamını bir kez hazırla.
 
 ```bash
@@ -260,12 +260,41 @@ ile belirt. Komut her PDF için içerik özetinden bir kimlik üretir. Aynı dos
 yeniden işlenmesi ilgili dersi günceller. Çıktı `output/updated/illustrated/`
 altında tutulur. Yayın modunda bu klasör sunulmaz.
 
-Model en fazla 40 sayfanın ilk 780 karakterinden seçilen tam cümleleri değerlendirir.
-Bu yüzden belgeyi bütünüyle kapsama garantisi yoktur. Konuşmayı ve kavramları model yazar.
-Çizim kodu seçilen ilişkileri, karşılaştırmaları ve işlem sırasını canlandırır.
-Ardışık modeller ve çok başlı dikkat için Türkçe bir örnek cümle üzerinde bağlar gösterilir.
-Renkler temsili ilişkilerdir. Gerçek model ağırlıklarını ölçmez. Kaynak cümleyi
-oynatıcıdan açarak anlatımı kontrol et. Model denetimi hataları kaçırabilir.
+Uzun ders PDF metnini işler. Kaynakça seslendirilmez. Model açıklamaları,
+deney koşullarını ve ölçülen sonuçları ayırır. Sonuçlar kapanıştan önce anlatılır.
+Her grup kendi içindeki sırayı korur. Sonuç içermeyen metnin sırası değişmez.
+Modelden bölüm duyurusu yapmadan önceki düşünceyi sürdürmesi istenir.
+Taslak kaynak ve önceki konuşma ile karşılaştırılır. Denetimden geçmeyen parça
+yeniden denenir, sorun sürerse işlem durur.
+Model her parçayı önceki anlatım ve açılış sorusuyla birlikte görür. Anlatım,
+sahne türleri ve etiketler belge dilinde hazırlanıp `source.json` dosyasına yazılır.
+Farklı bir hedef dil seçildiğinde çeviri bu aşamadan sonra, ses ve video üretiminden
+önce yapılır. Sayısal ifadeler paragraf bazında karşılaştırılır. Model başlık, etiket ve konuşma çevirisini denetler. Aynı dilin bölgesel
+kodları eşdeğer sayılır. Dil algılama hatalarını `--source-language` ile düzelt.
+Varsayılan `--visuals svg` seçeneğinde yerel metin modeli nesneleri, işlemi ve
+sonucu gösteren üç SVG katmanı yazar. Etiket ve özellik izin listesi uygulanır.
+Model okları ve etiketleri konuşmayla karşılaştırır. Kabul edilen çizimler
+`--script-only` çıktısıyla aynı dizinin `svg/` alt klasöründe önbelleğe alınır.
+Çizim üç denemede de doğrulanamazsa ilgili parça yerleşik şemayı kullanır.
+`--visuals basic` tüm çizimler için bu daha hızlı yolu seçer.
+Model ve PDF metin çıkarımı özellikle formülleri, görselleri ve tabloları yanlış
+yorumlayabilir. Animasyonlar şematiktir. Her ayrıntının aktarıldığını doğrulamak
+için metni özgün belgeyle karşılaştır.
+
+```bash
+python reader/illustrated.py sources/p03_vaswani2017.pdf --target-language tr
+python reader/illustrated.py sources/p03_vaswani2017.pdf --script-only
+python reader/illustrated.py sources/p03_vaswani2017.pdf --short-tr
+```
+
+`--script-only` ile ses veya video üretilmez. Yazdırılan çıktı klasöründeki
+`parts.json` dosyasını kullanan `python reader/narrative_compare.py KLASÖR 0 1 2`
+komutu seçilen parçaları doğrudan Türkçe ve İngilizce taslak üzerinden Türkçe
+üretir. Aynı model iki farklı sırayla puanlar. Sonuçlar yerel
+`language-comparison.json` dosyasına kaydedilir. Bu deney sesi değerlendirmez.
+
+`--short-tr` ayrı bir beş sahnelik Türkçe önizlemedir. En fazla 40 sayfanın
+ilk 780 karakterinden örnekler seçer.
 
 İsteğe bağlı ses denetimi için ana ortamda PyTorch ve Transformers ile yerel Whisper
 ağırlıkları gerekir. Aşağıdaki komut son MP4'ü çözer ve bölüm metinlerini tekrar
@@ -274,5 +303,5 @@ Sayıların rakamla yazılması gibi biçim farkları da uyarı oluşturabilir.
 
 ```bash
 hf download openai/whisper-large-v3-turbo
-PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/illustrated/tr_*
+PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/illustrated/full_*
 ```

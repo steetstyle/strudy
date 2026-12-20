@@ -103,7 +103,6 @@ def measurements(words):
 
 
 def build(record,repairs=None):
-    from lesson_english import MIXED,needs_translation
     from lesson_director import direct
     from lesson_storyboard import arrange
     decisions=iter(direct(record,repairs))
@@ -119,7 +118,6 @@ def build(record,repairs=None):
             times=item['times']
             if len(words)!=len(times) or not words:
                 raise ValueError('Missing alignment')
-            if needs_translation(text) or MIXED.search(title):raise ValueError('Language check failed')
             choice=next(decisions)
             emphasis=spans(text,choice)
             old=spans(text,cue)

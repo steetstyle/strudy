@@ -161,9 +161,14 @@ def english(record):
     write_json(cache,cached)
     return {**record,**cached}
 
-def source(doc):
-    return english(record_for(doc,'topics'))
+def source(doc, *, translate_to_english=False):
+    record=record_for(doc,'topics')
+    if not translate_to_english:
+        return record
+    from lesson_language import detect
+    text=' '.join(item['text'] for group in record['groups'] for item in group['items'])
+    return record if detect(text)=='en' else english(record)
 
 if __name__=='__main__':
     for f in sorted(ROOT.glob('*/index.json')):
-        print(f.parent.name,source(f.parent.name).get('translations',0),flush=True)
+        print(f.parent.name,source(f.parent.name, translate_to_english=True).get('translations',0),flush=True)
