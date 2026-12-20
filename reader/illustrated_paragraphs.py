@@ -48,14 +48,32 @@ def pronunciation(text, language='tr'):
         return text
     text = re.sub(r'["“]?␣m["”]?', "başında boşluk olan me", text)
     text = text.replace('␣', 'boşluk')
+    for symbol, spoken in {
+        'RMSNorm':'re me se norm', 'RoPE':'rop', 'SiLU':'silu', 'DeltaNet':'delta net',
+        'MoE':'uzmanlar karışımı', 'WQ':'çift ve ku', 'WK':'çift ve ke', 'WV':'çift ve ve',
+        'Wx':'çift ve iks', 'qᵢ':'ku i', 'kⱼ':'ke je', 'dₖ':'de ke', 'Mᵢⱼ':'me i je',
+    }.items():
+        text = re.sub(r'\b'+symbol+r'\b', spoken, text)
+    sounds = dict(m='me', g='ge', h='he', v='ve', q='ku', k='ke', b='be', z='ze', j='je', x='iks', w='çift ve')
+    text = re.sub(r'\b[mghvqkbzjxw]\b', lambda m: sounds[m[0]], text)
     text = re.sub(r"\bDecider[’']de\b", "Disaydır'da", text)
     text = re.sub(r'\bDecider\b', 'Disaydır', text)
     return re.sub(r'\bQwen\b', 'Kuen', text)
 
 
+def take_settings(text,language,narrator):
+    # Very short Turkish prompts need more diffusion steps to avoid repeated onsets.
+    if language == 'tr' and narrator == 'v0' and len(text)<25:
+        return (6123 if len(text)<20 else 1245),14
+    return 812,10
+
+
 def clip(work, text, narrator='v0', language='tr'):
+    seed,steps=take_settings(text,language,narrator)
     text = pronunciation(text, language)
     profile, _ = VOICES[narrator]
+    if seed!=812:
+        profile += f"/{seed}/{steps}"
     return work / (hashlib.sha256((profile + SAMPLE + text).encode()).hexdigest() + '.wav')
 
 
@@ -96,12 +114,13 @@ def speak(work, language='tr', narrator='v0'):
             if dest.exists():
                 continue
             for n in range(3):
-                mx.random.seed(812 + n * 10000)
+                take,steps=take_settings(text,language,narrator)
+                mx.random.seed(take + n * 10000)
                 a = next(
                     model.generate(
                         text=pronunciation(text, language),
                         ref_audio=str(ref),
-                        inference_timesteps=10 + n * 2,
+                        inference_timesteps=steps + n * 2,
                         cfg_value=2.1,
                         max_tokens=840,
                     )

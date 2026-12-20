@@ -435,7 +435,7 @@ def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
             previous = []
             continue
         if isinstance(line, dict):
-            boxes = regions(lines, line["lines"], s)
+            boxes = line.get("boxes") or regions(lines, line["lines"], s)
             if not out or boxes != out[-1][1]:
                 out.append((start, boxes, line["label"]))
             previous = []
@@ -445,7 +445,7 @@ def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
             hits = choice_mentions(lines, choices, s)
             if hits:
                 for pos, i in hits:
-                    t = word_start(words, cue["offset"] + pos, duration)
+                    t = start if len(hits)==1 else word_start(words, cue["offset"] + pos, duration)
                     boxes = regions(lines, [i])
                     if not out or out[-1][1] != boxes:
                         out.append((t, boxes, lines[i][0]))

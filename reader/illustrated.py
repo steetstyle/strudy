@@ -353,14 +353,21 @@ def main():
     parser.add_argument('--narrator',choices=['v0','v2'],default='v0',help='Turkish voice: lively or calm')
     parser.add_argument('--no-primer',action='store_true',help='Skip the beginner planning pass')
     parser.add_argument('--slides', action='store_true',help='Preserve original Turkish PDF slides and highlight spoken text')
+    parser.add_argument('--speaker-notes', type=Path, help='Turkish speaker notes PDF with one page per slide')
     parser.add_argument('--short-tr', action='store_true', help='Explicit Turkish mini lesson')
     args = parser.parse_args()
+    if args.speaker_notes and not args.slides:
+        parser.error('--speaker-notes requires --slides')
     if args.slides:
         from slide_lecture import manuscript
         from narrative_video import publish
         if args.short_tr or args.rehearse or args.visuals!='auto' or any(lang not in (None,'tr') for lang in (args.source_language,args.target_language)):
             parser.error('--slides uses the original Turkish deck and its own narration pass')
-        work,key=manuscript(args.pdf)
+        if args.speaker_notes:
+            from slide_notes import manuscript as noted_manuscript
+            work,key=noted_manuscript(args.pdf,args.speaker_notes)
+        else:
+            work,key=manuscript(args.pdf)
         write_json(work/'outline.json',dict(read_json(work/'outline.json'),narrator=args.narrator))
         if not args.script_only:
             subprocess.run([args.python,Path(__file__).with_name('illustrated_paragraphs.py'),work,'tr',args.narrator],check=True)

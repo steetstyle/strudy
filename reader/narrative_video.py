@@ -238,7 +238,7 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
     if any(p.get('kind')=='slide' for p in plan):
         from slide_alignment import VERSION, REVISION
-        digest.update(('slide-review-1'+VERSION+REVISION).encode())
+        digest.update(('slide-review-2'+VERSION+REVISION).encode())
         if any('çarpı' in p['speech'].lower() and 'eşittir' in p['speech'].lower() for p in plan):
             digest.update(b'column-operations-1')
         checked = work / 'focus-review' / f'page-{i:04}.json'

@@ -301,10 +301,184 @@ def verified_cues(lines, speech, words, duration, ids, checks, formulas):
         )
 
 
+def array_region(lines, text, previous):
+    """Match tall paired brackets with enclosed numeric glyphs, ignoring PDF run order."""
+    from slide_focus import bounds
+
+    if not re.search(r"matris|vektör|köşeli parantez|satır sayısı", text, re.I):
+        return None
+    brackets = []
+    for s, chars in lines:
+        symbols = re.sub(r"\s", "", s)
+        if len(symbols) != len(chars):
+            continue
+        brackets.extend(
+            (b, c) for c, b in zip(symbols, chars) if c in "[]" and b[3] - b[1] > 42
+        )
+    groups = []
+    for (left, a), (right, b) in zip(sorted(brackets), sorted(brackets)[1:]):
+        if a + b != "[]" or abs(left[1] - right[1]) > 6 or abs(left[3] - right[3]) > 6:
+            continue
+        entries = []
+        for i, (s, c) in enumerate(lines):
+            if not c or not re.fullmatch(r"[−+,.\d-]+", s):
+                continue
+            l, t, r, u = bounds(c)
+            if left[0] < l < r < right[2] and left[1] < t < u < right[3]:
+                entries.append((round((t + u) / 16), round((l + r) / 16), i))
+        if len(entries) < 2:
+            continue
+        rows = len({t for t, x, i in entries})
+        if rows < 2 or len(entries) % rows:
+            continue
+        ids = [i for _, _, i in sorted(entries)]
+        groups.append((ids, bounds([left, right]), rows, len(entries) // rows))
+    if not groups:
+        return None
+    if re.search("köşeli parantez", text, re.I):
+        selected = groups
+    elif re.search("matris|satır sayısı", text, re.I):
+        selected = [g for g in groups if g[3] > 1]
+    else:
+        selected = [g for g in groups if g[3] == 1]
+        if len(selected) > 1 and isinstance(previous, dict):
+            selected = [g for g in selected if g[0] == previous["lines"]]
+    if (
+        not selected
+        or len(selected) != 1
+        and not re.search("köşeli parantez", text, re.I)
+    ):
+        return None
+    return dict(
+        lines=[i for ids, *_ in selected for i in ids],
+        boxes=[g[1] for g in selected],
+        label=" · ".join(
+            "[" + " ".join(lines[i][0] for i in ids) + "]" for ids, *_ in selected
+        ),
+    )
+
+
+def result_cell(lines, text):
+    """Pair a count (or fraction) and its percent, even if PDF extraction merged columns."""
+    from slide_focus import bounds
+    from slide_lecture import slide_spoken
+    from narrative_numbers import ONES, TENS
+
+    pairs = re.compile(r"(?<![\d.,])\b(\d+)(?:\s*/\s*\d+)?\s+\(?(%\d+(?:,\d+)?)\)?")
+    hits = []
+    for i, (label, chars) in enumerate(lines):
+        groups = list(pairs.finditer(label))
+        if len(groups) < 2 or len(chars) != len(re.sub(r"\s", "", label)):
+            continue
+        for match in groups:
+            score = 0
+            for value in match.groups():
+                phrase = slide_spoken(value)
+                if not value.startswith("%") and len(value) < 3:
+                    continue
+                suffix = ["yüz", "bin", "virgül"]
+                if phrase.split()[-1] in TENS[1:] + ["yüz", "bin"]:
+                    suffix.extend(ONES[1:] + TENS[1:])
+                if re.search(
+                    r"(?<!eksi )(?<!virgül )\b"
+                    + phrase
+                    + r"\b(?!\s+(?:"
+                    + "|".join(suffix)
+                    + r")\b)",
+                    text,
+                    re.I,
+                ):
+                    score += 1
+            if score:
+                a = len(re.sub(r"\s", "", label[: match.start()]))
+                b = a + len(re.sub(r"\s", "", match[0]))
+                hits.append((score, i, match[0], bounds(chars[a:b])))
+    if not hits:
+        return None
+    best = max(h[0] for h in hits)
+    top = [h for h in hits if h[0] == best]
+    if len(top) != 1:
+        return None
+    _, i, label, box = top[0]
+    return dict(lines=[i], label=label, boxes=[box])
+
+
+def comparison_cell(lines, text, pdf, index):
+    """Check a named highlight color or an explicit margin against table rows."""
+    from slide_focus import bounds
+    from slide_lecture import slide_spoken, page_image
+
+    colored = re.search(r"turuncu satır", text, re.I)
+    if not colored and not re.search(r"fazla doğru|ek doğru|doğru öne", text, re.I):
+        return None
+    rows = []
+    for i, (s, chars) in enumerate(lines):
+        m = re.search(r"(\w+)\s+\+(\d+)$", s)
+        if not m or not chars or len(s.replace(" ", "")) != len(chars):
+            continue
+        if not colored:
+            language, value = m.groups()
+            if not re.search(r"\b" + language, text, re.I) or not re.search(
+                r"\b" + slide_spoken(value) + r"\b", text, re.I
+            ):
+                continue
+            box = bounds(chars[-len(language + value) - 1 :])
+            rows.append(dict(lines=[i], label=m[0], boxes=[box]))
+        else:
+            rows.append(dict(lines=[i], label=s, boxes=[bounds(chars)]))
+    if not colored:
+        return rows[0] if len(rows) == 1 else None
+    if len(rows) < 3:
+        return None
+    import numpy as np
+
+    pixels = np.asarray(page_image(pdf, index, 1280))
+    medians = []
+    for row in rows:
+        l, t, r, b = map(round, row["boxes"][0])
+        medians.append(np.median(pixels[t:b, l:r, :3], axis=(0, 1)))
+    delta = medians - np.median(medians, axis=0)
+    hits = [row for row, (r, g, b) in zip(rows, delta) if r > g + 8 and g > b + 5]
+    return hits[0] if len(hits) == 1 else None
+
+
 def prepare_page(work, pdf, i, index, plan):
     from slide_vision import ground
+    from slide_focus import layout
 
     report = ground(work, pdf, index, plan)
+    lines = layout(pdf, index)
+    sequence = [c for p in plan for c in p["review"]]
+    position = -1
+    for j, p in enumerate(plan):
+        for n, check in enumerate(p["review"]):
+            position += 1
+            cell = result_cell(lines, check[2]) or comparison_cell(
+                lines, check[2], pdf, index
+            )
+            if not cell and len(check) == 4 and f"p{j}_{n}" in report:
+                before = (
+                    sequence[position - 1][4]
+                    if position and len(sequence[position - 1]) > 4
+                    else None
+                )
+                cell = array_region(lines, check[2], before)
+                if (
+                    not cell
+                    and type(before) == int
+                    and 0 <= before < len(lines)
+                    and position + 1 < len(sequence)
+                    and len(sequence[position + 1]) > 4
+                    and before == sequence[position + 1][4]
+                    and "=" in lines[before][0]
+                    and re.search("topla|çarp|böl|çıkar", check[2], re.I)
+                ):
+                    cell = before
+            if cell is not None:
+                check[4:] = [cell]
+                key = f"p{j}_{n}"
+                if key in report:
+                    report[key]["line"] = cell
     write_json(work / "focus-vision" / f"report-{i:04}.json", report)
     write_json(
         work / "focus-review" / f"page-{i:04}.json",

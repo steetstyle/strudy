@@ -344,6 +344,25 @@ PYTORCH_ENABLE_MPS_FALLBACK=1 python reader/illustrated_check.py output/updated/
 
 ### Özgün slaytları seslendirme
 
+### Konuşmacı notlarıyla sunum
+
+```sh
+python reader/illustrated.py Sunum.pdf --slides --speaker-notes Konusmaci-Notlari.pdf --narrator v0
+```
+
+Her slayt için aynı sırada bir not sayfası ver. İki PDF'nin de metin katmanı
+olmalı. Önce senaryoyu incelemek için `--script-only` ekle. İki dosyanın
+içeriği birlikte önbellek anahtarını belirler.
+
+Numaralı ve süreli notlarda sayfa numarası ve başlık kontrol edilir.
+Başlık, sahne yönergesi, konuşma, soru, yanıt ve terimler farklı yazı
+boyutlarıyla ayrılmışsa ana konuşma korunur. Yerel model, örneklerin
+gerekçelerini ve terim açıklamalarını ilgili cümlelerin arasına yerleştirir.
+İkinci denetim tekrarları ve kaynağa uymayan ekleri ayıklar. Biçimi
+tanınmayan notlarda model, sayfadaki metinden anlatımı yeniden yazar.
+Özellikle sayıların, tablo sütunlarının ve hareket talimatlarının anlatıma
+nasıl yansıdığını kontrol et. PDF yalnızca kaydedilmiş görünümü içerir.
+
 `python reader/illustrated.py Sunum.pdf --slides --narrator v0` metin katmanı
 bulunan Türkçe bir sunumu sayfa sırasını koruyarak seslendirir. Her sayfanın
 özgün görüntüsü ve denklemleri korunur. Slaytlar PDF'den 1920×1080 çizilir.
@@ -366,7 +385,10 @@ ayrıştığında metin, sayısal değerler, işlem ve PDF yerleşimi kontrol ed
 Belirsiz kalan parçalar için görüntü okuyabilen yerel Ollama modeli önce
 slaydın 1920×1080 görüntüsünden alıntı yapar. Sonra görüntü, alıntı ve
 PDF konumlarını birlikte değerlendirerek gerçek satır kimliğini önerir.
-Alıntı, sayılar veya koordinatlar bu seçimi desteklemiyorsa `focusTrack`
+İlk iki okumada doğrulanamayan yerlerde model, görüntüyü PDF'deki
+karakterlerin gerçek konumlarıyla yeniden karşılaştırır. Bölünmüş formüller,
+matris hücreleri ve ilişkili kavramlar ayrı değerlendirilir.
+Somut bir dayanak bulunamazsa `focusTrack`
 içinde boş bir `focus` önceki işareti kaldırır. Tek bir sütundaki çarpım
 doğrulanabiliyorsa işaret, söylenen sayılarla ilgili hücrelere geçer.
 Sonuçlar `focus-review/` ve `focus-vision/report-*.json` altında saklanır.
