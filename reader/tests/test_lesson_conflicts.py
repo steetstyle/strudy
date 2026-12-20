@@ -18,6 +18,17 @@ from lesson_semantics import SYMBOLS
 
 
 class ConflictTests(TestCase):
+    def test_reference_year_is_distinct_from_percentage(self):
+        from lesson_evidence_board import measured_label
+        text='The score in 2017 was 12.5%'
+        self.assertEqual(measured_label(text,dict(notation='recap'),False),text)
+        for recap in (False,True):
+            label=measured_label(text,dict(notation='dates'),recap)
+            self.assertIn('2017',label)
+            self.assertIn('twelve point five per cent',label)
+        self.assertEqual(measured_label(text,dict(notation='dual'),True),
+                         measured_label(text,dict(reading=True),True))
+
     def test_release_requires_both_baselines(self):
         good=dict(winner='revised')
         self.assertTrue(accepted(dict(original=good,revised=good)))

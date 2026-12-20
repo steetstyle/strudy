@@ -13,6 +13,18 @@ def spoken(label):
     return VALUE.sub(lambda m:_number(m[0]).replace(' percent',' per cent'),label)
 
 
+def measured_label(label,design,recap):
+    """Keep reference years in digits while a comparison is being explained."""
+    style=design.get('notation')
+    if style:
+        if recap and style in ('recap','dual'):
+            return spoken(label)
+        if style in ('dates','dual'):
+            return VALUE.sub(lambda m:spoken(m[0]) if m[0].endswith('%') else m[0],label)
+        return label
+    return spoken(label) if design['reading'] else label
+
+
 @lru_cache(maxsize=4096)
 def fit(label,width,height,large):
     for size in range(large,17,-1):
@@ -209,7 +221,7 @@ def draw(im,row,t):
             width=427
             if t>=cue:
                 label(d,spec['labels'][j],577,mid-7,163,h-39,INK if paper else color,46)
-        s=spoken(p['label']) if design['reading'] and pct and h>=124 else p['label']
+        s=measured_label(p['label'],design,recap) if pct and h>=124 else p['label']
         label(d,s,x,mid-7,width,h-39,fg,48 if focus else 39)
         track=mid+h/2-19
         if pct:

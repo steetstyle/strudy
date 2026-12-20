@@ -353,7 +353,7 @@ def repair_pass(doc,progress=print,*,second=False,third=False,only=None):
             following=deepcopy(rows[i+1]) if i+1<len(rows) and third=='restore' else None
             if resolving:
                 rounds={'conflicts':(1,2,3),'retry-conflicts':(4,),'comparisons':(5,),
-                        'boards':(6,7,8,10,11),'reconsider':(6,7,8),'context':(9,10),'examples':(11,)}[third]
+                        'boards':(6,7,8,12,10,11),'reconsider':(6,7,8),'context':(12,9,10),'examples':(11,)}[third]
                 choice=lesson_conflicts.search(i,rows[i],identity,lines,old[i],keys,parent,info,root,log,progress,
                                                losses[i],before['identity'],unresolved[i],rounds)
             elif challenge:

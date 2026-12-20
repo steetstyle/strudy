@@ -172,7 +172,7 @@ def search(i,row,identity,lines,contrast,keys,parent,info,folder,log,progress,pr
         progress(f"Scene {i+1} · round {stage} · {direction['problem']} · {len(shortlist)} previews")
         if not shortlist:
             continue
-        limit={9:3,11:6}.get(stage,2)
+        limit={9:3,11:6,12:6}.get(stage,2)
         for n,(eligible,_,pick) in enumerate(sorted(shortlist,key=lambda x:x[:2],reverse=True)[:limit]):
             if n and not eligible:
                 break

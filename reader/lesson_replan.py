@@ -145,6 +145,10 @@ def proposals(row,identity,groups,direction,stage):
         modes=['reveal','overview','read','spot']
         if not data or 'fractions' not in data:
             modes.remove('read')
+        if stage==12:
+            if not data or data['unit']!='percent':
+                return
+            modes=['recap','dates','dual','recap_dark','dates_dark','dual_dark']
     if stage==5:
         from lesson_quantity_map import shape,direct
         data=shape(row['words'])
@@ -192,6 +196,9 @@ def proposals(row,identity,groups,direction,stage):
                         reading=mode=='read',light=stage==7 or mode in ('read','overview'),
                         heading=anchors[0]['label'] if anchors and (stage==7 or mode=='spot') else '')
                 result['graph']['geometry']=f'board_{stage}_{mode}'
+                if stage==12:
+                    result['graph']['board'].update(focus=True,light=not mode.endswith('_dark'),
+                                                    notation=mode.split('_')[0])
             if stage==5 or (stage>=6 and data):
                 result['graph']['comparison']=data
                 if data['unit'] not in ('examples','enumeration'):
