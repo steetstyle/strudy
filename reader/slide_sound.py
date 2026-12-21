@@ -44,3 +44,39 @@ def balanced_take(pcm, rate):
     return output.astype("<i2").tobytes(), dict(
         lufs=loudness, gainDb=gain, peakDb=true_peak
     )
+
+
+def clear_voice(pcm, rate):
+    """Static, linear EQ. Keep the original clock and avoid gain pumping."""
+    from scipy.signal import butter, sosfilt
+
+    if rate < 16000 or not pcm:
+        return pcm
+
+    def bell(freq, q, db):
+        gain = 10 ** (db / 40)
+        angle = 2 * np.pi * freq / rate
+        alpha = np.sin(angle) / (2 * q)
+        c = -2 * np.cos(angle)
+        row = np.array(
+            [
+                1 + alpha * gain,
+                c,
+                1 - alpha * gain,
+                1 + alpha / gain,
+                c,
+                1 - alpha / gain,
+            ]
+        )
+        return row / row[3]
+
+    sos = np.vstack(
+        (
+            butter(4, 119, btype="highpass", fs=rate, output="sos"),
+            bell(415, 1, -2.75),
+            bell(3050, 0.88, 1.65),
+        )
+    )
+    x = sosfilt(sos, np.frombuffer(pcm, dtype="<i2").astype(float))
+    x *= min(1, 31500 / max(1, np.abs(x).max()))
+    return np.rint(x).astype("<i2").tobytes()

@@ -44,6 +44,7 @@ class Insets(unittest.TestCase):
             )
             plan = [[dict(speech="Bir iki üç.", focus_lines=[0])]]
             with (
+                patch("slide_motion.plan_motion", return_value={}),
                 patch("slide_insets.layout", return_value=[]),
                 patch("slide_insets.writer_identity", return_value="test"),
                 patch("slide_lecture.model_capacity", return_value=8192),

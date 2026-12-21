@@ -238,7 +238,7 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     digest = hashlib.sha256((version + language + narrator + str(chapter)).encode())
     if any(p.get('kind')=='slide' for p in plan):
         from slide_alignment import VERSION, REVISION
-        digest.update(('slide-review-2'+VERSION+REVISION).encode())
+        digest.update(('slide-review-3-clear-v0'+VERSION+REVISION).encode())
         if any('çarpı' in p['speech'].lower() and 'eşittir' in p['speech'].lower() for p in plan):
             digest.update(b'column-operations-1')
         checked = work / 'focus-review' / f'page-{i:04}.json'
@@ -260,6 +260,13 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
 def track_entry(start, label):
     if isinstance(label, dict):
         scene = label["scene"]
+        if "motion" in scene:
+            motion = scene["motion"]
+            a, b = label["interval"]
+            rows = motion["rows"]
+            return dict(fraction=start, focus="", diagram=motion["title"],
+                        highlight=rows[int(a*len(rows))][0], animation=motion["mode"],
+                        interval=[a,b])
         active = label.get("active", scene["hit"][label["step"]])
         return dict(fraction=start, focus="", diagram=scene["title"],
                     highlight=scene["abc"[active]]["label"])
@@ -316,7 +323,7 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
     ):
         wav.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
         if slides:
-            from slide_sound import balanced_take
+            from slide_sound import balanced_take, clear_voice
             mix = stack.enter_context(wave.open(str(stem.with_suffix('.mix.wav')), 'wb'))
             mix.setparams(wav.getparams())
         for j, (p, path) in enumerate(zip(plan, paths)):
@@ -335,7 +342,10 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
                 )
             )
             if slides:
-                audio, rows[-1]['sound'] = balanced_take(raw, RATE)
+                clear = language == 'tr' and narrator == 'v0'
+                audio, rows[-1]['sound'] = balanced_take(clear_voice(raw, RATE) if clear else raw, RATE)
+                if clear and rows[-1]['sound']:
+                    rows[-1]['sound']['profile'] = 'clear-v0'
                 mix.writeframes(audio)
             # Reveal the illustration once per page and again for explicit figure cues.
             show = (

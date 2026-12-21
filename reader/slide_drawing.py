@@ -14,6 +14,11 @@ def face(px):
 
 def frame(width, page, value, progress, dark):
     scene = value["scene"]
+    if "motion" in scene:
+        from motion_canvas import draw_motion
+
+        a, b = value["interval"]
+        return draw_motion(width, page, scene["motion"], a + (b - a) * progress, dark)
     active = value.get("active", scene["hit"][value["step"]])
     scale = width / 1280
 

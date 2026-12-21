@@ -367,6 +367,9 @@ nasıl yansıdığını kontrol et. PDF yalnızca kaydedilmiş görünümü içe
 bulunan Türkçe bir sunumu sayfa sırasını koruyarak seslendirir. Her sayfanın
 özgün görüntüsü ve denklemleri korunur. Slaytlar PDF'den 1920×1080 çizilir.
 Strudy'de isteğe bağlı altyazılar görüntünün altında kısa gruplar halinde görünür.
+Türkçe v0 slayt sesinde düşük frekanslı uğultuyu azaltmak için 119 Hz
+yüksek geçiren filtre uygulanır. 415 Hz çevresi 2,75 dB azaltılır, 3.050 Hz
+çevresi 1,65 dB yükseltilir. Ham WAV ve hizalama için kullanılan kayıt korunur.
 Slayt videosu ve M4A için FFmpeg EBU R128 ölçümüne göre her kayda tek bir
 sabit kazanç uygulanır. Hedef −21 LUFS, tepe sınırı kodlama öncesi −2 dBTP,
 azami artış 8 dB'dir. Ölçülemeyecek kadar kısa veya sessiz kayıtlar korunur.
@@ -375,10 +378,20 @@ bölüm kayıtlarını verir. Zamanlar ve konuşma hızı değişmez.
 
 Metin ve görsel inceleme bir anlatım parçası için slaytta güvenilir bir
 hedef bulamazsa yerel model o bölümü açıklayan bir şema tasarlar. Ardışık
-parçalar aynı sayfada tek şemayı paylaşabilir. Model etiketleri, ilişkileri,
-simgeleri ve odak sırasını seçer. Çizici yalnızca tanımlı şekilleri kullanır.
-Şema sırasında `focusTrack` içindeki `focus` boş kalır, `diagram` başlığı ve
-`highlight` vurgulanan etiketi verir. Özgün PDF vurguları ve üretilen şemaları
+parçalar aynı sayfada tek animasyonu paylaşabilir. Model, konuya göre
+hareket türünü ve adımları seçer. Örneğin bir fizik problemi için yükseklik
+ve ivme, bir metin taraması için örnek metin ve seçilecek sözcük gerekir.
+`slide_motion.py` planı kaynakla karşılaştırır ve alanları denetler.
+`motion_canvas.py` yalnız tanımlı işlemleri çizer. Model kodu çalıştırılmaz.
+`motion-audit` modelin denetimini, `motion-revision` düzeltilmiş planları
+saklar. İsteğe bağlı `motion-feedback/<anahtar>.json` dosyasında bir editör
+yönergesi veya yalnızca doğrulanmış bağlamı içeren `{"evidence": "..."}`
+bulunabilir. Anahtar, plan girdisinin UTF-8 JSON özetidir (SHA-256).
+Şema sırasında `focusTrack` içindeki `focus` boş kalır. `diagram` başlığı,
+`animation` türü, `interval` sahnenin normalize edilmiş zaman aralığını,
+`highlight` aralığın başlangıcındaki satır etiketini verir. Adım zamanları
+konuşma parçalarına ve bulunabilen terimlere bağlanır. Aradaki hareketler
+bu zamanlara göre hesaplanır. Özgün PDF vurguları ve üretilen şemaları
 ayrı say. Şemalardaki sayıları ve işlem sırasını kaynakla karşılaştır.
 
 Modelin seçtiği sözler PDF içinde

@@ -74,6 +74,9 @@ def design(work, pdf, plans):
             if symbol:
                 scene[key]["symbol"] = symbol
         align_steps(scene, [text for _, _, text in g])
+        from slide_motion import plan_motion
+
+        scene["motion"] = plan_motion(work, identity, context, i, g, scene, capacity)
         for h, (j, n, text) in enumerate(g):
             results.setdefault(i, {})[j, n] = dict(scene=scene, step=h)
         print(
@@ -332,6 +335,11 @@ def align_steps(scene, phrases):
 def timed_nodes(cue, value, words, duration):
     """A unique spoken term can move the spotlight inside a model-planned span."""
     scene = value["scene"]
+    if "motion" in scene:
+        from slide_motion import motion_cues
+
+        yield from motion_cues(cue, value, words, duration)
+        return
     terms = key_terms(scene)
     active = scene["hit"][value["step"]]
     switches = []
