@@ -373,6 +373,14 @@ azami artış 8 dB'dir. Ölçülemeyecek kadar kısa veya sessiz kayıtlar korun
 `render` içindeki `*.mix.wav` dosyaları bu sesi, `.wav.list` ise değişmemiş
 bölüm kayıtlarını verir. Zamanlar ve konuşma hızı değişmez.
 
+Metin ve görsel inceleme bir anlatım parçası için slaytta güvenilir bir
+hedef bulamazsa yerel model o bölümü açıklayan bir şema tasarlar. Ardışık
+parçalar aynı sayfada tek şemayı paylaşabilir. Model etiketleri, ilişkileri,
+simgeleri ve odak sırasını seçer. Çizici yalnızca tanımlı şekilleri kullanır.
+Şema sırasında `focusTrack` içindeki `focus` boş kalır, `diagram` başlığı ve
+`highlight` vurgulanan etiketi verir. Özgün PDF vurguları ve üretilen şemaları
+ayrı say. Şemalardaki sayıları ve işlem sırasını kaynakla karşılaştır.
+
 Modelin seçtiği sözler PDF içinde
 bulunursa üzerleri işaretlenir. Bu mod başlık ve gövdeyi satır düzeninden
 tahmin eder. Metin çıkarımında kaybolan matematik işaretlerini ve tablolardaki

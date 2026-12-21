@@ -434,6 +434,12 @@ def focus_track(pdf, index, label, speech, ids, words, duration, checks=None):
             out.extend(products[cue["offset"]])
             previous = []
             continue
+        if isinstance(line, dict) and "scene" in line:
+            from slide_insets import timed_nodes
+
+            out.extend(timed_nodes(cue, line, words, duration))
+            previous = []
+            continue
         if isinstance(line, dict):
             boxes = line.get("boxes") or regions(lines, line["lines"], s)
             if not out or boxes != out[-1][1]:

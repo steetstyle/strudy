@@ -495,8 +495,12 @@ def prepare_review(work, pdf):
         if [t for t, _ in layout(pdf, page - 1)] != source_lines(text):
             raise ValueError(f"PDF satırları değişti, sayfa {page}")
     total = matched = 0
-    for i, plan in enumerate(review(work)):
+    plans = review(work)
+    for i, plan in enumerate(plans):
         n, hits = prepare_page(work, pdf, i, pages[i][0] - 1, plan)
         total += n
         matched += hits
     print("Görsel eşleşme", matched, "/", total, flush=True)
+    from slide_insets import design
+
+    design(work, pdf, plans)

@@ -472,6 +472,7 @@ class Slide:
     ):
         from slide_focus import focus_track, layout, word_spots
 
+        self.page_number = index + 1
         self.image = page_image(pdf, index, width)
         self.duration = duration
         self.scale = width / 1280
@@ -487,9 +488,18 @@ class Slide:
 
         image = self.image.copy()
         d = ImageDraw.Draw(image, "RGBA")
-        start, boxes, _ = next(
+        start, boxes, value = next(
             (v for v in reversed(self.track) if v[0] <= progress), (0, [], "")
         )
+        if self.track and progress < self.track[0][0] and isinstance(self.track[0][2], dict):
+            start, boxes, value = self.track[0]
+        if isinstance(value, dict) and "scene" in value:
+            from slide_drawing import frame
+
+            stop = next((v[0] for v in self.track if v[0] > start), 1.0)
+            fraction = max(0, min(1, (progress - start) / max(.001, stop - start)))
+            return frame(image.width, self.page_number, value, fraction,
+                         image.getpixel((12, 12))[0] < 100)
         scale = self.scale
 
         def rect(*coords):

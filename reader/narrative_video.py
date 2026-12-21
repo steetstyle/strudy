@@ -257,6 +257,15 @@ def render_inputs(work, i, folder, version=RENDER_VERSION):
     return stem, chapter, plan, paths, language, narrator
 
 
+def track_entry(start, label):
+    if isinstance(label, dict):
+        scene = label["scene"]
+        active = label.get("active", scene["hit"][label["step"]])
+        return dict(fraction=start, focus="", diagram=scene["title"],
+                    highlight=scene["abc"[active]]["label"])
+    return dict(fraction=start, focus=label)
+
+
 def encode(work, pdf, i, folder, version=RENDER_VERSION):
     stem, chapter, plan, paths, language, narrator = render_inputs(work, i, folder, version)
     slides = all(p['kind'] == 'slide' for p in plan)
@@ -353,7 +362,8 @@ def encode(work, pdf, i, folder, version=RENDER_VERSION):
                 rows[-1]['wordSpots'] = len(presenter.spots)
                 rows[-1]['speechTrack'] = speech_track(p['speech'], words, seconds)
                 rows[-1]['focusTrack'] = [
-                    dict(fraction=start, focus=label) for start, _, label in presenter.track
+                    track_entry(start, label)
+                    for start, _, label in presenter.track
                 ]
             elif p.get('steps'):
                 from presentation_svg import Presentation
